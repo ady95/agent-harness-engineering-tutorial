@@ -1,0 +1,148 @@
+diff --git a/packages/agent/src/agent-loop.ts b/packages/agent/src/agent-loop.ts
+index 75613db..4c27fb5 100644
+--- a/packages/agent/src/agent-loop.ts
++++ b/packages/agent/src/agent-loop.ts
+@@ -2417,6 +2417,7 @@ async function streamAssistantResponse(
+ 	onProviderStart?: () => void,
+ 	canDispatchFinalToolCalls?: (message: AssistantMessage) => boolean,
+ ): Promise<AssistantMessage> {
++	console.error("[trace] agent-loop.ts streamAssistantResponse");
+ 	const providerCall = prepared ?? (await prepareProviderCall(context, config, signal));
+ 	const { model, context: llmContext, promptToolWireTools, ownedDialect } = providerCall;
+ 
+@@ -4088,6 +4089,7 @@ async function executeToolCalls(
+ 						: observableArgs;
+ 					if (abortBeforeToolExecution()) return;
+ 					record.executionStarted = true;
++					console.error(`[trace] agent-loop.ts tool.execute ${toolCall.name}`);
+ 					rawResult = await tool.execute(
+ 						toolCall.id,
+ 						privateArgs,
+diff --git a/packages/agent/src/agent.ts b/packages/agent/src/agent.ts
+index fa6393d..1c23ab3 100644
+--- a/packages/agent/src/agent.ts
++++ b/packages/agent/src/agent.ts
+@@ -2086,6 +2086,7 @@ export class Agent {
+ 		imagesOrOptions?: ImageContent[] | AgentPromptOptions,
+ 		options?: AgentPromptOptions,
+ 	) {
++		console.error("[trace] agent.ts prompt");
+ 		if (this.#state.isStreaming) {
+ 			throw new AgentBusyError();
+ 		}
+diff --git a/packages/ai/src/providers/openai-responses.ts b/packages/ai/src/providers/openai-responses.ts
+index e03de0a..8aa1367 100644
+--- a/packages/ai/src/providers/openai-responses.ts
++++ b/packages/ai/src/providers/openai-responses.ts
+@@ -1775,6 +1775,7 @@ export function sharesPromptCacheHead(model: Model<Api>, cacheRetention?: CacheR
+  * Responses request metadata remains stable.
+  */
+ export const streamOpenAIResponses: StreamFunction<"openai-responses"> = (model, context, options) => {
++	console.error("[trace] openai-responses.ts streamOpenAIResponses");
+ 	const attemptContext: ResponsesAttemptContext = { mode: undefined, dropEncryptedReasoning: false };
+ 	// A host given a tool-call grammar writes calls as text on Responses too.
+ 	// Its request is defused and its reply healed here together, like the
+diff --git a/packages/coding-agent/src/cli.ts b/packages/coding-agent/src/cli.ts
+index c9a4668..046d92e 100755
+--- a/packages/coding-agent/src/cli.ts
++++ b/packages/coding-agent/src/cli.ts
+@@ -531,6 +531,7 @@ function canRestartFromTerminal(argv: string[]): boolean {
+ 
+ /** Run the CLI with the given argv (no `process.argv` prefix). */
+ export async function runCli(argv: string[]): Promise<void> {
++	console.error("[trace] cli.ts runCli");
+ 	// `omp zsh|bash|sh [args...]`: the whole argv belongs to the shell (`--help`,
+ 	// `--profile`, `-c` included), so it dispatches before profile bootstrap,
+ 	// prepaint, network setup and the command table.
+diff --git a/packages/coding-agent/src/edit/index.ts b/packages/coding-agent/src/edit/index.ts
+index 4a5c45a..7935244 100644
+--- a/packages/coding-agent/src/edit/index.ts
++++ b/packages/coding-agent/src/edit/index.ts
+@@ -862,6 +862,7 @@ export class EditTool implements AgentTool<TInput>, FileTouchingTool {
+ 		const checkoutNotices = new Map<string, string>();
+ 		let outcome;
+ 		try {
++			console.error("[trace] edit/index.ts editSession.apply (Rust)");
+ 			outcome = await editSession.apply(
+ 				{ lspBatchId: batch?.id, lspFlush: batch?.flush ?? false },
+ 				async (_error, request) => {
+@@ -1308,6 +1309,7 @@ export class EditTool implements AgentTool<TInput>, FileTouchingTool {
+ 	}
+ 
+ 	async #write(request: EditWriteRequest, call: EditCall, signal?: AbortSignal): Promise<EditWriteResponse> {
++		console.error("[trace] edit/index.ts #write (TypeScript)");
+ 		const fetched = call.fetched.get(request.path);
+ 		if (fetched) return this.#writeRemote(fetched, request, signal);
+ 		const unfetched = remoteMirrorUrl(request.path);
+diff --git a/packages/coding-agent/src/extensibility/extensions/wrapper.ts b/packages/coding-agent/src/extensibility/extensions/wrapper.ts
+index 0dc7060..454f6e3 100644
+--- a/packages/coding-agent/src/extensibility/extensions/wrapper.ts
++++ b/packages/coding-agent/src/extensibility/extensions/wrapper.ts
+@@ -264,6 +264,7 @@ export class ExtensionToolWrapper<TParameters extends TSchema = TSchema, TDetail
+ 		onUpdate?: AgentToolUpdateCallback<TDetails, TParameters>,
+ 		context?: AgentToolContext,
+ 	): Promise<AgentToolResult<TDetails, TParameters>> {
++		console.error(`[trace] wrapper.ts execute ${this.tool.name}`);
+ 		const secrets = context?.toolSecrets;
+ 		if (!secrets && !this.runner.acpToolApprovals) {
+ 			return withToolApprovalScope(() => this.#execute(toolCallId, params, signal, onUpdate, context));
+diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
+index 30539ae..11c4865 100644
+--- a/packages/coding-agent/src/main.ts
++++ b/packages/coding-agent/src/main.ts
+@@ -1811,6 +1811,7 @@ export async function runRootCommand(
+ 	rawArgs: string[],
+ 	deps: RunRootCommandDependencies = {},
+ ): Promise<void> {
++	console.error("[trace] main.ts runRootCommand");
+ 	logger.startTiming();
+ 	startStartupWatchdog();
+ 	try {
+diff --git a/packages/coding-agent/src/modes/print-mode.ts b/packages/coding-agent/src/modes/print-mode.ts
+index a1d5dbc..3ee5de1 100644
+--- a/packages/coding-agent/src/modes/print-mode.ts
++++ b/packages/coding-agent/src/modes/print-mode.ts
+@@ -198,6 +198,7 @@ class SerialStdout {
+  * returns the process exit code for the completed turn.
+  */
+ export async function runPrintMode(session: AgentSession, options: PrintModeOptions): Promise<number> {
++	console.error("[trace] print-mode.ts runPrintMode");
+ 	const stdout = new SerialStdout();
+ 	// A signal (SIGINT/SIGTERM/SIGHUP) landing mid-turn drives the exit code
+ 	// through postmortem (130/143/129). Record the reason so the aborted-response
+diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
+index 91c9aba..6f383ca 100644
+--- a/packages/coding-agent/src/sdk.ts
++++ b/packages/coding-agent/src/sdk.ts
+@@ -2186,6 +2186,7 @@ export function createAutoLearnCaptureRunner(
+  * ```
+  */
+ export async function createAgentSession(options: CreateAgentSessionOptions = {}): Promise<CreateAgentSessionResult> {
++	console.error("[trace] sdk.ts createAgentSession");
+ 	registerLocalInferenceApi();
+ 	const extensionRoots = options.extensionRoots?.();
+ 	const explicit = extensionRoots?.explicit ?? options.additionalExtensionPaths ?? [];
+diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
+index 1f564d1..5e12a87 100644
+--- a/packages/coding-agent/src/session/agent-session.ts
++++ b/packages/coding-agent/src/session/agent-session.ts
+@@ -11612,6 +11612,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+ 	 * rejection.
+ 	 */
+ 	async prompt(text: string, options?: PromptOptions): Promise<boolean> {
++		console.error("[trace] agent-session.ts prompt");
+ 		if (this.#collabReplica) throw new CollabReplicaTurnError();
+ 		return this.#admitSubmission(async () => {
+ 			const cancelledYieldAsk = this.#recovery.cancelPendingYieldAsk();
+diff --git a/packages/coding-agent/src/session/session-manager.ts b/packages/coding-agent/src/session/session-manager.ts
+index 6d88059..eeeca8a 100644
+--- a/packages/coding-agent/src/session/session-manager.ts
++++ b/packages/coding-agent/src/session/session-manager.ts
+@@ -4804,6 +4804,7 @@ export class SessionManager {
+ 			| PythonExecutionMessage
+ 			| FileMentionMessage,
+ 	): string {
++		console.error(`[trace] session-manager.ts appendMessage ${message.role}`);
+ 		const entry: SessionMessageEntry = { type: "message", ...this.#freshEntryFields(), message };
+ 		this.#recordEntry(entry);
+ 		return entry.id;

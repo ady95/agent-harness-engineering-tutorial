@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 03장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 04장까지 들어 있습니다.
 
 ## 준비
 
@@ -42,6 +42,15 @@ bun chapters/ch03/read-session.ts <세션 파일>            # 세션 기록을 
 ```
 
 실행 기록은 [reports/ch03](reports/ch03)에 있습니다.
+
+## 04장: Oh My Pi 소스 읽기
+
+```bash
+bun chapters/ch04/import-graph.ts ~/oh-my-pi                       # 패키지 사이의 의존 관계 세기
+git -C ~/oh-my-pi apply "$PWD/chapters/ch04/trace.patch"           # v19.9.0 소스에 추적 출력 넣기
+```
+
+실행 기록과 비교 결과는 [reports/ch04](reports/ch04)에 있습니다. `trace.patch`는 Oh My Pi(MIT 라이선스)의 소스에 적용하는 패치입니다.
 
 ## 폴더 구성
 
