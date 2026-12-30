@@ -1,0 +1,6 @@
+{
+  "name": "08-library-upgrade",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}

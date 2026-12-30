@@ -1,0 +1,6 @@
+{
+  "name": "05-settings-leak",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}

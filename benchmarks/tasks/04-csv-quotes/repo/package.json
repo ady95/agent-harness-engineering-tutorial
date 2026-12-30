@@ -1,0 +1,6 @@
+{
+  "name": "04-csv-quotes",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}

@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 아직 실습 코드는 없습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 01장까지 들어 있습니다.
 
 ## 준비
 
@@ -21,21 +21,27 @@ cd agent-harness-engineering-tutorial
 cp .env.example .env
 ```
 
-`.env`에 API 주소, 키, 모델 이름을 채웁니다.
+`.env`에 API 주소, 키, 모델 이름을 채웁니다. API는 Responses API를 지원해야 합니다.
+
+## 01장: 같은 모델, 다른 하네스 비교하기
+
+```bash
+docker build -t harness-book:19.9.0 benchmarks/docker
+bun benchmarks/check-tasks.ts                              # 과제 점검 (API를 호출하지 않음)
+bun benchmarks/run.ts --repeat 1 --out results.jsonl       # 과제 8개 × 하네스 3개
+bun benchmarks/summarize.ts results.jsonl
+```
+
+측정 조건과 결과는 [reports/ch01](reports/ch01)에 있습니다.
 
 ## 폴더 구성
 
-집필이 진행되면서 다음 폴더가 추가됩니다.
-
 | 폴더 | 내용 |
 |---|---|
-| `chapters` | 장별 실습 코드 |
-| `mini-harness` | 책을 따라 발전하는 코딩 에이전트 |
-| `benchmarks` | 평가 과제와 채점기 |
-| `experiments` | 실험 설정과 실행 스크립트 |
-| `datasets` | 평가 데이터 |
-| `reports` | 실험 결과와 분석 |
-| `scripts` | 공통 스크립트 |
+| [benchmarks](benchmarks) | 평가 과제, 비교용 하네스, 실행기와 채점기 |
+| [reports](reports) | 실험 결과와 분석 |
+
+집필이 진행되면서 `chapters`(장별 실습), `mini-harness`(코딩 에이전트), `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
 
 ## MiniHarness 발전 단계
 

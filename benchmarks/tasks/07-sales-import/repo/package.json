@@ -1,0 +1,6 @@
+{
+  "name": "07-sales-import",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}
