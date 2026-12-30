@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 01장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 03장까지 들어 있습니다.
 
 ## 준비
 
@@ -34,14 +34,24 @@ bun benchmarks/summarize.ts results.jsonl
 
 측정 조건과 결과는 [reports/ch01](reports/ch01)에 있습니다.
 
+## 03장: 첫 코딩 작업 맡기기
+
+```bash
+cp -r chapters/ch03/library ~/omp-practice               # 실습용 프로젝트. 이 폴더에서 omp를 실행한다
+bun chapters/ch03/read-session.ts <세션 파일>            # 세션 기록을 모델 호출 단위의 표로 보기
+```
+
+실행 기록은 [reports/ch03](reports/ch03)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |
 |---|---|
 | [benchmarks](benchmarks) | 평가 과제, 비교용 하네스, 실행기와 채점기 |
+| [chapters](chapters) | 장별 실습 코드 |
 | [reports](reports) | 실험 결과와 분석 |
 
-집필이 진행되면서 `chapters`(장별 실습), `mini-harness`(코딩 에이전트), `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
+집필이 진행되면서 `mini-harness`(코딩 에이전트), `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
 
 ## MiniHarness 발전 단계
 
