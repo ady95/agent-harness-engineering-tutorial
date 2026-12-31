@@ -144,3 +144,58 @@ export function step13(value: number): number {
   make("함수 옮기기", "src/client.ts", clients, "getOrder 함수를 파일의 맨 끝으로 옮겨 주세요. 함수 사이에는 빈 줄을 하나씩 두고, 파일은 줄바꿈 하나로 끝나야 합니다.",
     [`${swapped}\n`, ""], [client("Review"), `${client("Review")}\n${swapped}`]),
 ];
+
+const FIELDS = ["orderId", "customer", "email", "phone", "address", "city", "zipCode", "product", "quantity", "price", "discount", "coupon", "shipping", "tax", "total", "currency", "paidAt", "shippedAt", "carrier", "trackingNo", "note", "channel", "grade", "refund"];
+const report = `import { formatDate, formatMoney } from "./format";
+import type { Order } from "./order";
+
+export function toCsv(orders: Order[]): string {
+  return orders.map((order) => [order.orderId, order.total].join(",")).join("\\n");
+}
+
+/** 예전 관리자 화면에 쓰던 표를 만든다. */
+export function legacyTable(orders: Order[]): string {
+  const rows: string[] = [];
+  for (const order of orders) {
+    const cells: string[] = [];
+${FIELDS.map((field, index) => `    if (order.${field} !== undefined) {
+      cells.push(\`<td class="${field}" data-index="${index}">\${order.${field}}</td>\`);
+    }`).join("\n")}
+    rows.push(\`<tr>\${cells.join("")}</tr>\`);
+  }
+  return \`<table>\${rows.join("\\n")}</table>\`;
+}
+
+/** 주문 한 건의 요약을 만든다. */
+export function summary(order: Order): string {
+  const lines = [
+${FIELDS.slice(0, 16).map((field) => `    \`${field}: \${order.${field}}\`,`).join("\n")}
+  ];
+  const paid = order.paidAt ? formatDate(order.paidAt) : "결제 전";
+  lines.push(\`결제: \${paid}\`);
+  lines.push(\`합계: \${formatMoney(order.total)}\`);
+  return lines.join("\\n");
+}
+
+export function count(orders: Order[]): number {
+  return orders.length;
+}
+`;
+const between = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to));
+const legacy = between(report, "/** 예전 관리자", "/** 주문 한 건");
+const summaryBody = between(report, "  const lines = [", "}\n\nexport function count");
+const summaryDoc = between(report, "/** 주문 한 건", "export function count");
+const insertAt = [3, 9, 14, 18, 23];
+
+/** 옮겨 적을 양이 많은 문제. 11장에서 더했다. */
+export const LONG_CASES: EditCase[] = [
+  make("긴 함수 지우기", "src/report.ts", report, "legacyTable 함수를 바로 위의 설명 주석과 함께 지워 주세요. 남은 함수 사이의 빈 줄은 하나로 유지하세요.", [legacy, ""]),
+  make("긴 본문 감싸기", "src/report.ts", report,
+    "summary 함수의 본문 전체를 if (order.total !== undefined) { … } 안에 넣고, 본문은 두 칸 더 들여 쓰세요. if가 끝난 다음 줄에는 return \"\";를 넣어 주세요. 본문의 내용은 바꾸지 마세요.",
+    [summaryBody, `  if (order.total !== undefined) {\n${summaryBody.replace(/^(?=.)/gm, "  ")}  }\n  return "";\n`]),
+  make("다섯 곳에 끼워 넣기", "src/steps.ts", service,
+    `${insertAt.map((index) => `step${index}`).join(", ")} 함수의 본문 첫 줄에 각각 console.log("함수이름", value);를 끼워 넣어 주세요. 함수이름에는 그 함수의 이름을 쓰세요. 예: console.log("step3", value);`,
+    ...insertAt.map((index): [string, string] => [`export function step${index}(value: number): number {\n`, `export function step${index}(value: number): number {\n  console.log("step${index}", value);\n`])),
+  make("긴 함수 옮기기", "src/report.ts", report, "summary 함수를 바로 위의 설명 주석과 함께 toCsv 함수 바로 앞으로 옮겨 주세요. 함수 사이에는 빈 줄을 하나씩 두세요.",
+    [summaryDoc, ""], ["export function toCsv", `${summaryDoc}export function toCsv`]),
+];

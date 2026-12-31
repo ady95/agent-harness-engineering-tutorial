@@ -9,7 +9,8 @@ const median = (numbers: number[]) => {
 };
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 const count = (group: any[]) => `${group.filter((row) => row.passed).length}/${group.length}`;
-const harnesses = ["one-shot", "feedback", "omp", "h0"].filter((name) => unique("harness").includes(name));
+const order = ["one-shot", "feedback", "omp", "h0"];
+const harnesses = [...order.filter((name) => unique("harness").includes(name)), ...unique("harness").filter((name) => !order.includes(name))];
 
 console.log(`모델: ${unique("model")}, 추론 강도: ${unique("effort")}\n`);
 console.log("| 하네스 | 성공 | 시간 중앙값(초) | 모델 호출 중앙값 | 입력 토큰 평균 | 그중 캐시 | 출력 토큰 평균 | 성공당 전체 토큰 |");

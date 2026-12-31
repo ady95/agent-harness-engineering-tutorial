@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 04장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 11장까지 들어 있습니다.
 
 ## 준비
 
@@ -117,6 +117,18 @@ bun chapters/ch10/recover.ts --repeat 1                            # 오류 안�
 ```
 
 결과는 [reports/ch10](reports/ch10)에 있습니다.
+
+## 11장: 오래된 수정을 막는 Hashline
+
+```bash
+bun mini-harness/src/cli.ts --edit hashline --cwd ~/mini-practice "연체료 버그를 고쳐 주세요."   # 기본값은 replace
+bun benchmarks/edits/run.ts --cases all --mode replace --mode hashline --repeat 1 --out edits.jsonl   # 실험 E02
+bun benchmarks/edits/stale.ts --mode line-number --mode hashline --repeat 1 --out stale.jsonl         # 읽은 뒤 파일이 바뀐 상황
+bun add --no-save @oh-my-pi/pi-natives@19.9.0
+bun chapters/ch11/omp-engine.ts                                    # Oh My Pi의 편집 엔진을 직접 호출. 모델을 부르지 않는다
+```
+
+`line-number`와 `line-hash`는 비교용입니다. 실제 작업에는 쓰지 마세요. 결과는 [reports/ch11](reports/ch11)에 있습니다.
 
 ## 폴더 구성
 

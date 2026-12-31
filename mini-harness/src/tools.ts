@@ -1,48 +1,12 @@
 import { strings } from "./schema.ts";
 import { findFiles, searchText } from "./search.ts";
 import { editFile } from "./edit-file.ts";
+import { createHashlineTools } from "./hashline.ts";
+import { createLineTools } from "./line-hash.ts";
 import { applyPatch } from "./patch.ts";
+import { readFile } from "./read-file.ts";
 import { openText, saveText } from "./text-file.ts";
 import type { Tool } from "./tool-runtime.ts";
-
-const MAX_LINES = 1000;
-const MAX_CHARS = 40_000;
-
-export const readFile: Tool = {
-  name: "read_file",
-  description: "텍스트 파일을 정한 줄부터 읽는다. 짧은 파일은 전체를, 긴 파일은 search_text로 찾은 줄의 둘레만 읽는다. 고치기 전에 반드시 먼저 읽는다.",
-  parameters: {
-    type: "object",
-    properties: {
-      path: { type: "string", description: "작업 폴더 기준 파일 경로" },
-      start_line: { type: "integer", description: "처음 읽을 줄. 1부터 센다.", minimum: 1 },
-      line_count: { type: "integer", description: `읽을 줄 수. 최대 ${MAX_LINES}. 잘 모르면 300`, minimum: 1, maximum: MAX_LINES },
-    },
-    required: ["path", "start_line", "line_count"],
-    additionalProperties: false,
-  },
-  tier: "read",
-  async execute({ path, start_line: start, line_count: count }, { cwd }) {
-    const { exists, text } = await openText(cwd, path);
-    if (!exists) throw new Error(`${path} 파일이 없습니다. find_files로 경로를 확인하세요.`);
-    if (!text) return "(빈 파일)";
-    const lines = text.split("\n");
-    if (lines.at(-1) === "") lines.pop();
-    if (start > lines.length) throw new Error(`${path}은(는) ${lines.length}줄까지 있습니다.`);
-
-    let end = start - 1;
-    for (let size = 0; end < Math.min(lines.length, start - 1 + count); end++) {
-      size += lines[end]!.length + 1;
-      if (size > MAX_CHARS && end >= start) break;
-    }
-    const part = lines.slice(start - 1, end).join("\n");
-    const shown = part.slice(0, MAX_CHARS);
-    if (start === 1 && end === lines.length && shown === part) return text;
-    const cut = shown === part ? "" : ` ${start}줄이 너무 길어 ${(part.length - MAX_CHARS).toLocaleString()}자를 생략.`;
-    const next = end < lines.length ? ` 이어서 읽으려면 start_line에 ${end + 1}을 넣으세요.` : "";
-    return `${shown}\n\n[${path}: 전체 ${lines.length.toLocaleString()}줄 가운데 ${start}~${end}줄.${cut}${next}]`;
-  },
-};
 
 const writeFile: Tool = {
   name: "write_file",
@@ -71,13 +35,25 @@ const runTests: Tool = {
   },
 };
 
-/** 파일을 고치는 방법. write는 전체 다시 쓰기, replace는 문자열 바꾸기, patch는 Unified Diff다. */
-export const EDIT_TOOLS = {
-  write: [writeFile],
-  replace: [editFile, { ...writeFile, description: "새 파일을 만들거나 파일 전체를 새 내용으로 바꾼다. 일부만 고칠 때는 edit_file을 쓴다." }],
-  patch: [applyPatch],
-} satisfies Record<string, Tool[]>;
-export type EditMode = keyof typeof EDIT_TOOLS;
+const newFile: Tool = { ...writeFile, description: "새 파일을 만들거나 파일 전체를 새 내용으로 바꾼다. 일부만 고칠 때는 다른 편집 도구를 쓴다." };
 
-export const toolsFor = (mode: EditMode): Tool[] => [findFiles, searchText, readFile, ...EDIT_TOOLS[mode], runTests];
+/** 파일을 읽고 고치는 방법. 읽은 결과의 모양과 편집 도구가 짝을 이루므로 함께 만든다. */
+export const EDIT_MODES = {
+  /** 전체 다시 쓰기 */
+  write: () => [readFile, writeFile],
+  /** 문자열 바꾸기 */
+  replace: () => [readFile, editFile, newFile],
+  /** Unified Diff */
+  patch: () => [readFile, applyPatch],
+  /** 스냅샷 태그와 줄 번호 */
+  hashline: () => [...createHashlineTools(), newFile],
+  /** 비교용: 줄 번호와 줄마다 붙인 해시 */
+  "line-hash": () => [...createLineTools(true), newFile],
+  /** 비교용: 확인하지 않는 줄 번호 */
+  "line-number": () => [...createLineTools(false), newFile],
+} satisfies Record<string, () => Tool[]>;
+export type EditMode = keyof typeof EDIT_MODES;
+
+/** 부를 때마다 새로 만든다. hashline은 읽은 기록을 가지므로 에이전트끼리 나누어 쓰지 않는다. */
+export const toolsFor = (mode: EditMode): Tool[] => [findFiles, searchText, ...EDIT_MODES[mode](), runTests];
 export const codingTools: Tool[] = toolsFor("replace");

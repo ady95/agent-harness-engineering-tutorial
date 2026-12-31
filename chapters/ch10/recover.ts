@@ -9,7 +9,7 @@ import { createCallModel } from "../../mini-harness/src/call-model.ts";
 import { editFile } from "../../mini-harness/src/edit-file.ts";
 import { loadModels } from "../../mini-harness/src/models.ts";
 import { ToolRuntime, type Tool } from "../../mini-harness/src/tool-runtime.ts";
-import { readFile } from "../../mini-harness/src/tools.ts";
+import { readFile } from "../../mini-harness/src/read-file.ts";
 
 const { values } = parseArgs({ options: { style: { type: "string", multiple: true }, repeat: { type: "string", default: "1" }, concurrency: { type: "string", default: "2" }, out: { type: "string", default: "recover.jsonl" } } });
 const PATH = "src/steps.ts";

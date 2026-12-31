@@ -15,6 +15,7 @@ const HARNESSES: Record<string, Harness> = {
   h0: createMini(),
   "mini-write": createMini("--edit", "write"),
   "mini-patch": createMini("--edit", "patch"),
+  "mini-hashline": createMini("--edit", "hashline"),
   "mini-chat": createMini("--models", "/mini-harness/models.json", "--model", "terra-chat"),
 };
 

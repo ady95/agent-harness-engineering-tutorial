@@ -3,7 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ToolRuntime } from "../src/tool-runtime.ts";
-import { EDIT_TOOLS } from "../src/tools.ts";
+import { applyPatch } from "../src/patch.ts";
+import { EDIT_MODES } from "../src/tools.ts";
 
 let cwd: string;
 beforeEach(async () => { cwd = await mkdtemp(join(tmpdir(), "mini-")); });
@@ -12,7 +13,7 @@ afterEach(() => rm(cwd, { recursive: true, force: true }));
 const put = (path: string, text: string) => Bun.write(join(cwd, path), text);
 const get = async (path: string) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(await Bun.file(join(cwd, path)).arrayBuffer());
 const run = async (name: string, args: object) =>
-  new ToolRuntime([...EDIT_TOOLS.replace, ...EDIT_TOOLS.patch], { cwd }).run({ type: "tool_call", id: "c", name, arguments: JSON.stringify(args) }, new AbortController().signal);
+  new ToolRuntime([...EDIT_MODES.replace(), applyPatch], { cwd }).run({ type: "tool_call", id: "c", name, arguments: JSON.stringify(args) }, new AbortController().signal);
 const edit = (path: string, ...edits: [string, string, boolean?][]) =>
   run("edit_file", { path, edits: edits.map(([old_text, new_text, replace_all = false]) => ({ old_text, new_text, replace_all })) });
 const patch = (text: string) => run("apply_patch", { patch: text });
