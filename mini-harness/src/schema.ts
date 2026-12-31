@@ -39,3 +39,13 @@ export function check(schema: Schema, value: unknown, path = ""): string[] {
   }
   return [];
 }
+
+/** 문자열 인자만 받는 도구의 입력 형식을 만든다. */
+export function strings(properties: Record<string, string>): ObjectSchema {
+  return {
+    type: "object",
+    properties: Object.fromEntries(Object.entries(properties).map(([name, description]) => [name, { type: "string", description }])),
+    required: Object.keys(properties),
+    additionalProperties: false,
+  };
+}

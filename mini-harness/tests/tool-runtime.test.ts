@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ToolRuntime, withApproval, type Tool } from "../src/tool-runtime.ts";
-import { minimalTools } from "../src/tools.ts";
+import { codingTools } from "../src/tools.ts";
 
 let root: string;
 let cwd: string;
@@ -17,7 +17,7 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 const never = new AbortController().signal;
 const call = (name: string, args: unknown = {}, id = name) =>
   ({ type: "tool_call" as const, id, name, arguments: typeof args === "string" ? args : JSON.stringify(args) });
-const create = (tools: Tool[] = minimalTools, maxOutput?: number) => new ToolRuntime(tools, { cwd, maxOutput });
+const create = (tools: Tool[] = codingTools, maxOutput?: number) => new ToolRuntime(tools, { cwd, maxOutput });
 const make = (options: Partial<Tool>): Tool => ({
   name: "tool", description: "", tier: "read", execute: async () => "완료",
   parameters: { type: "object", properties: {}, required: [], additionalProperties: false }, ...options,
@@ -42,7 +42,7 @@ test("틀린 입력은 실행하지 않고 고칠 곳을 모두 알려 준다", 
 });
 
 test("없는 도구와 깨진 JSON도 모델이 읽을 결과가 된다", async () => {
-  expect((await create().run(call("grep"), never)).text).toContain("쓸 수 있는 도구: list_files, read_file");
+  expect((await create().run(call("grep"), never)).text).toContain("쓸 수 있는 도구: find_files, search_text, read_file");
   expect((await create().run(call("read_file", '{"path":'), never)).text).toContain("올바른 JSON이 아닙니다");
 });
 
@@ -95,5 +95,5 @@ test("심볼릭 링크로도 작업 폴더 밖에 쓰지 못한다", async () =>
 
 test("텍스트가 아닌 파일은 깨진 글자 대신 이유를 돌려준다", async () => {
   await Bun.write(join(cwd, "a.gz"), Bun.gzipSync(new TextEncoder().encode("안녕".repeat(100))));
-  expect((await create().run(call("read_file", { path: "a.gz" }), never)).text).toContain("텍스트 파일이 아닙니다");
+  expect((await create().run(call("read_file", { path: "a.gz", start_line: 1, line_count: 100 }), never)).text).toContain("텍스트 파일이 아닙니다");
 });

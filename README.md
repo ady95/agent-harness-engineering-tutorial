@@ -97,6 +97,16 @@ bun experiments/e01-tool-description/summarize.ts e01.jsonl
 
 이제 코드를 실행하는 도구는 기본으로 허락을 구합니다. 화면이 없는 곳에서는 실행하지 않으므로, 격리된 환경에서 자동으로 돌릴 때는 `--approval all`을 지정하세요. 결과는 [reports/ch08](reports/ch08)에 있습니다.
 
+## 09장: 큰 저장소에서 코드 찾기
+
+```bash
+git clone --depth 1 --branch v19.9.0 https://github.com/can1357/oh-my-pi ~/oh-my-pi   # 살펴볼 저장소
+bun chapters/ch09/explore.ts --repo ~/oh-my-pi --repeat 1          # v0.1과 v0.2의 탐색 도구 비교
+bun chapters/ch09/formats.ts --repo ~/oh-my-pi                     # 검색 결과 형식별 토큰 수
+```
+
+이제 에이전트는 `find_files`, `search_text`, `read_file`로 코드를 찾습니다. Git이 있으면 `.gitignore`를 따릅니다. 결과는 [reports/ch09](reports/ch09)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |

@@ -1,6 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import type { ObjectSchema } from "./schema.ts";
+import { strings } from "./schema.ts";
+import { findFiles, searchText } from "./search.ts";
 import type { Tool } from "./tool-runtime.ts";
 
 /** 모델이 준 경로가 작업 폴더 밖을 가리키면 거절한다. 심볼릭 링크도 따라가서 확인한다. */
@@ -23,38 +24,44 @@ async function realTarget(path: string): Promise<string> {
   }
 }
 
-/** 문자열 인자만 받는 도구의 입력 형식을 만든다. */
-function strings(properties: Record<string, string>): ObjectSchema {
-  return {
-    type: "object",
-    properties: Object.fromEntries(Object.entries(properties).map(([name, description]) => [name, { type: "string", description }])),
-    required: Object.keys(properties),
-    additionalProperties: false,
-  };
-}
-
-const listFiles: Tool = {
-  name: "list_files",
-  description: "작업 폴더의 모든 파일 경로를 보여 준다. 어떤 파일이 있는지 모를 때 먼저 쓴다.",
-  parameters: strings({}),
-  tier: "read",
-  async execute(_args, { cwd }) {
-    const paths = await Array.fromAsync(new Bun.Glob("**/*").scan(cwd));
-    return paths.filter((path) => !path.includes("node_modules")).sort().join("\n") || "(파일 없음)";
-  },
-};
+const MAX_LINES = 1000;
+const MAX_CHARS = 40_000;
 
 const readFile: Tool = {
   name: "read_file",
-  description: "텍스트 파일의 전체 내용을 읽는다. 고치기 전에 반드시 먼저 읽는다.",
-  parameters: strings({ path: "작업 폴더 기준 파일 경로" }),
+  description: "텍스트 파일을 정한 줄부터 읽는다. 짧은 파일은 전체를, 긴 파일은 search_text로 찾은 줄의 둘레만 읽는다. 고치기 전에 반드시 먼저 읽는다.",
+  parameters: {
+    type: "object",
+    properties: {
+      path: { type: "string", description: "작업 폴더 기준 파일 경로" },
+      start_line: { type: "integer", description: "처음 읽을 줄. 1부터 센다.", minimum: 1 },
+      line_count: { type: "integer", description: `읽을 줄 수. 최대 ${MAX_LINES}. 잘 모르면 300`, minimum: 1, maximum: MAX_LINES },
+    },
+    required: ["path", "start_line", "line_count"],
+    additionalProperties: false,
+  },
   tier: "read",
-  async execute({ path }, { cwd }) {
+  async execute({ path, start_line: start, line_count: count }, { cwd }) {
     const file = Bun.file(await inside(cwd, path));
-    if (!(await file.exists())) throw new Error(`${path} 파일이 없습니다. list_files로 경로를 확인하세요.`);
+    if (!(await file.exists())) throw new Error(`${path} 파일이 없습니다. find_files로 경로를 확인하세요.`);
     const text = await file.text();
     if (text.includes("\0")) throw new Error(`${path}은(는) 텍스트 파일이 아닙니다(${file.size.toLocaleString()}바이트). 이 도구로는 읽을 수 없습니다.`);
-    return text || "(빈 파일)";
+    if (!text) return "(빈 파일)";
+    const lines = text.split("\n");
+    if (lines.at(-1) === "") lines.pop();
+    if (start > lines.length) throw new Error(`${path}은(는) ${lines.length}줄까지 있습니다.`);
+
+    let end = start - 1;
+    for (let size = 0; end < Math.min(lines.length, start - 1 + count); end++) {
+      size += lines[end]!.length + 1;
+      if (size > MAX_CHARS && end >= start) break;
+    }
+    const part = lines.slice(start - 1, end).join("\n");
+    const shown = part.slice(0, MAX_CHARS);
+    if (start === 1 && end === lines.length && shown === part) return text;
+    const cut = shown === part ? "" : ` ${start}줄이 너무 길어 ${(part.length - MAX_CHARS).toLocaleString()}자를 생략.`;
+    const next = end < lines.length ? ` 이어서 읽으려면 start_line에 ${end + 1}을 넣으세요.` : "";
+    return `${shown}\n\n[${path}: 전체 ${lines.length.toLocaleString()}줄 가운데 ${start}~${end}줄.${cut}${next}]`;
   },
 };
 
@@ -87,4 +94,4 @@ const runTests: Tool = {
   },
 };
 
-export const minimalTools: Tool[] = [listFiles, readFile, writeFile, runTests];
+export const codingTools: Tool[] = [findFiles, searchText, readFile, writeFile, runTests];

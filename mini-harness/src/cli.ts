@@ -9,7 +9,7 @@ import { Agent, type RunResult } from "./agent.ts";
 import { createCallModel } from "./call-model.ts";
 import { costOf, loadModels } from "./models.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
-import { minimalTools } from "./tools.ts";
+import { codingTools } from "./tools.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -66,7 +66,7 @@ const approve: Approve = ({ tool, args }, signal) => {
 
 const agent = new Agent({
   instructions: INSTRUCTIONS,
-  tools: new ToolRuntime(minimalTools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
+  tools: new ToolRuntime(codingTools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
   callModel: createCallModel(models),
   limits: {
     modelCalls: Number(values["max-steps"]),
