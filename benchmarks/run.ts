@@ -2,6 +2,7 @@
 import { appendFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { mini } from "./harnesses/mini";
 import { omp } from "./harnesses/omp";
 import { createOneShot } from "./harnesses/one-shot";
 import { EFFORT, env, type Harness } from "./harnesses/types";
@@ -11,6 +12,7 @@ const HARNESSES: Record<string, Harness> = {
   "one-shot": createOneShot(1),
   feedback: createOneShot(3),
   omp,
+  h0: mini,
 };
 
 const { values } = parseArgs({
@@ -25,7 +27,7 @@ const { values } = parseArgs({
 });
 
 const tasks = values.task ?? (await listTasks());
-const names = values.harness ?? Object.keys(HARNESSES);
+const names = values.harness ?? ["one-shot", "feedback", "omp"];
 const jobs: { run: number; task: string; name: string }[] = [];
 for (let run = 1; run <= Number(values.repeat); run++)
   for (const task of tasks) for (const name of names) jobs.push({ run, task, name });

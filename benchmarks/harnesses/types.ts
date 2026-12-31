@@ -5,6 +5,9 @@ export type HarnessResult = {
   modelCalls: number;
   /** 하네스가 정상적으로 끝나지 못한 이유 */
   error?: string;
+  /** 도구를 쓰는 하네스가 남기는 기록 */
+  toolCalls?: { name: string; failed: boolean }[];
+  answer?: string;
 };
 
 export type Harness = (task: { issue: string; dir: string; timeoutSec: number }) => Promise<HarnessResult>;

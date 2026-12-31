@@ -52,15 +52,29 @@ git -C ~/oh-my-pi apply "$PWD/chapters/ch04/trace.patch"           # v19.9.0 소
 
 실행 기록과 비교 결과는 [reports/ch04](reports/ch04)에 있습니다. `trace.patch`는 Oh My Pi(MIT 라이선스)의 소스에 적용하는 패치입니다.
 
+## 05장: 첫 MiniHarness와 기준선
+
+```bash
+bun chapters/ch05/tool-call.ts                                     # 도구 호출 한 번을 단계별로 보기
+bun test ./mini-harness/tests                                      # 가짜 모델로 하는 테스트 (API를 호출하지 않음)
+cp -r chapters/ch03/library ~/mini-practice
+bun mini-harness/src/cli.ts --cwd ~/mini-practice "연체료 버그를 고쳐 주세요."
+bun benchmarks/run.ts --harness h0 --repeat 5 --out h0.jsonl       # 기준선 측정
+bun chapters/ch05/repeat.ts                                        # 반복 횟수에 따른 불확실성 계산
+```
+
+MiniHarness는 허락을 구하지 않고 파일을 고칩니다. 복사본에서 실행하세요. 측정 결과는 [reports/ch05](reports/ch05)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |
 |---|---|
+| [mini-harness](mini-harness) | 장마다 기능을 더해 가는 코딩 에이전트 |
 | [benchmarks](benchmarks) | 평가 과제, 비교용 하네스, 실행기와 채점기 |
 | [chapters](chapters) | 장별 실습 코드 |
 | [reports](reports) | 실험 결과와 분석 |
 
-집필이 진행되면서 `mini-harness`(코딩 에이전트), `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
+집필이 진행되면서 `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
 
 ## MiniHarness 발전 단계
 
