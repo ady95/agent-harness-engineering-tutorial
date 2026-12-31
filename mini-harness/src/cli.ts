@@ -2,6 +2,7 @@
 //   --cwd 작업폴더   --models models.json   --model 이름,대체모델   --chat   --json
 //   --approval read|write|all (묻지 않고 실행할 범위. 기본값 write)
 //   --edit replace|hashline|patch|write|line-hash|line-number (파일을 고치는 방법. 기본값 replace)
+//   --pass-env 이름,이름 (비밀로 보이는 환경 변수 가운데 명령에 넘길 것)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -9,6 +10,7 @@ import { parseArgs } from "node:util";
 import { Agent, type RunResult } from "./agent.ts";
 import { createCallModel } from "./call-model.ts";
 import { costOf, loadModels } from "./models.ts";
+import { ProcessTable } from "./process-table.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
 import { EDIT_MODES, toolsFor, type EditMode } from "./tools.ts";
 
@@ -22,6 +24,7 @@ const { values, positionals } = parseArgs({
     json: { type: "boolean", default: false },
     approval: { type: "string", default: "write" },
     edit: { type: "string", default: "replace" },
+    "pass-env": { type: "string", default: "" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -57,19 +60,33 @@ if (!Object.hasOwn(EDIT_MODES, values.edit)) throw new Error(`--edit은 ${Object
 // 터미널에서 한 줄을 기다리는 곳은 한 군데다. 승인을 묻는 동안에는 그 줄이 대답이 된다.
 const interactive = values.chat || (process.stdin.isTTY && !values.json);
 const lines = interactive ? createInterface({ input: process.stdin, output: process.stdout, prompt: "> " }) : undefined;
-let answer: ((approved: boolean) => void) | undefined;
-const approve: Approve = ({ tool, args }, signal) => {
-  if (!lines) return Promise.reject(new Error("허락을 물어볼 화면이 없어 실행하지 않았습니다. 이 도구 없이 할 수 있는 데까지만 하고, 확인하지 못한 것을 알려 주세요."));
-  process.stdout.write(`허락  ${tool.name} ${oneLine(JSON.stringify(args), 100)} 실행할까요? (y/n) `);
-  return new Promise((resolve, reject) => {
+let answer: ((line: string) => void) | undefined;
+/** 화면을 속일 수 있는 제어 문자를 지운다. 줄바꿈은 남긴다. */
+const visible = (text: string) => text.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "?");
+const always = new Set<string>();
+const approve: Approve = async ({ tool, args }, signal) => {
+  const { command, directory } = args as { command?: string; directory?: string };
+  const what = command === undefined ? oneLine(JSON.stringify(args), 100) : `(폴더 ${directory})\n  ${visible(command)}\n`;
+  const key = JSON.stringify([tool.name, command ?? args, directory]);
+  if (always.has(key)) return true;
+  if (!lines) throw new Error("허락을 물어볼 화면이 없어 실행하지 않았습니다. 이 도구 없이 할 수 있는 데까지만 하고, 확인하지 못한 것을 알려 주세요.");
+  process.stdout.write(`허락  ${tool.name} ${what} 실행할까요? (y 예 / a 같은 명령은 계속 허락 / n 아니요) `);
+  const line = await new Promise<string>((resolve, reject) => {
     answer = resolve;
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  }).finally(() => { answer = undefined; }) as Promise<boolean>;
+  }).finally(() => { answer = undefined; });
+  if (line === "a") always.add(key);
+  return line === "y" || line === "a";
 };
+
+// 어떻게 끝나든 시작한 프로세스를 남기지 않는다.
+const processes = new ProcessTable({ passEnv: values["pass-env"].split(",") });
+process.on("exit", () => processes.dispose());
+for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
 
 const agent = new Agent({
   instructions: INSTRUCTIONS,
-  tools: new ToolRuntime(toolsFor(values.edit as EditMode).map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
+  tools: new ToolRuntime(toolsFor(values.edit as EditMode, processes).map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
   callModel: createCallModel(models),
   limits: {
     modelCalls: Number(values["max-steps"]),
@@ -111,7 +128,7 @@ const interrupt = () => (agent.state === "idle" ? process.exit(0) : agent.abort(
 lines?.on("SIGINT", interrupt);
 process.on("SIGINT", interrupt);
 lines?.on("line", (line) => {
-  if (answer) answer(line.trim().toLowerCase() === "y");
+  if (answer) answer(line.trim().toLowerCase());
   else if (values.chat) handleLine(line.trim());
 });
 let handleLine = (_text: string) => {};

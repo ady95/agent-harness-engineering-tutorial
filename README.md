@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 11장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 12장까지 들어 있습니다.
 
 ## 준비
 
@@ -129,6 +129,25 @@ bun chapters/ch11/omp-engine.ts                                    # Oh My Pi의
 ```
 
 `line-number`와 `line-hash`는 비교용입니다. 실제 작업에는 쓰지 마세요. 결과는 [reports/ch11](reports/ch11)에 있습니다.
+
+## 12장: 명령 실행하고 제어하기
+
+```bash
+bun mini-harness/src/cli.ts --cwd ~/mini-practice "테스트를 실행하고 결과를 알려 주세요."   # a를 누르면 같은 명령은 다시 묻지 않는다
+bun chapters/ch12/kill.ts                                          # 종료 방법에 따라 남는 프로세스 세기. 모델을 부르지 않는다
+```
+
+아래 두 실험은 모델이 만든 명령을 묻지 않고 실행하므로 컨테이너 안에서만 시작합니다.
+
+```bash
+mkdir -p out
+docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/out":/out harness-book:19.9.0 \
+  bun /repo/chapters/ch12/dev-server.ts --repeat 1 --out /out/server.jsonl     # 개발 서버를 다루는 도구 비교
+docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/out":/out harness-book:19.9.0 \
+  bun /repo/chapters/ch12/long-output.ts --repeat 1 --out /out/output.jsonl    # 긴 출력을 보여 주는 방법 비교
+```
+
+`run_tests` 도구는 `run_command`로 바뀌었습니다. 비밀로 보이는 환경 변수는 명령에 넘기지 않으며, 필요하면 `--pass-env 이름`으로 허용합니다. 결과는 [reports/ch12](reports/ch12)에 있습니다.
 
 ## 폴더 구성
 

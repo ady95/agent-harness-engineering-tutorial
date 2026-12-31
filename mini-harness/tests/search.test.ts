@@ -70,7 +70,8 @@ test("너무 커서 찾지 않은 텍스트 파일을 알린다", async () => {
   expect(text).toContain("찾지 않은 파일: big.log.");
 });
 
-test("작업 폴더 밖을 가리키는 링크는 검색하지 않는다", async () => {
+// Windows에서 파일 링크를 만들려면 따로 권한이 필요하다.
+test.skipIf(process.platform === "win32")("작업 폴더 밖을 가리키는 링크는 검색하지 않는다", async () => {
   await Bun.write(join(root, "secret.txt"), "비밀번호");
   await symlink(join(root, "secret.txt"), join(cwd, "link.txt"));
   expect(await search("비밀번호")).toContain("일치하는 줄이 없습니다");
