@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 13장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 14장까지 들어 있습니다.
 
 ## 준비
 
@@ -169,6 +169,19 @@ bun experiments/e03-signature-change/summarize.ts out/e03.jsonl
 ```
 
 결과는 [reports/ch13](reports/ch13)에 있습니다.
+
+## 14장: 시스템 프롬프트와 프로젝트 지침
+
+```bash
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --show-prompt      # 조립된 시스템 프롬프트 보기. 모델을 부르지 않는다
+bun chapters/ch14/cache.ts --model terra --repeat 1 --out cache.jsonl   # 바뀌는 글의 자리와 입력 캐시
+mkdir -p out
+docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/out":/out harness-book:19.9.0 \
+  bun /repo/chapters/ch14/rules.ts --repeat 1 --out /out/rules.jsonl     # 지침을 전달하는 방법과 충돌
+bun chapters/ch14/summarize.ts out/rules.jsonl cache.jsonl
+```
+
+프로젝트의 `AGENTS.md`와 `.agents/rules/*.md`를 읽습니다. 믿을 수 없는 저장소에서는 `--no-rules`를 붙이세요. 결과는 [reports/ch14](reports/ch14)에 있습니다.
 
 ## 폴더 구성
 

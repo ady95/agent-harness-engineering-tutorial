@@ -1,0 +1,40 @@
+{"model":"gpt-6.1-terra","run":5,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":33416,"cachedInput":0,"output":223},"cost":0.034531}
+{"model":"gpt-6.1-terra","run":4,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":29475,"cachedInput":0,"output":222},"cost":0.030585}
+{"model":"gpt-6.1-terra","run":4,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30369,"cachedInput":11520,"output":219},"cost":0.02052}
+{"model":"gpt-6.1-terra","run":3,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30940,"cachedInput":0,"output":222},"cost":0.03205}
+{"model":"gpt-6.1-terra","run":3,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30334,"cachedInput":6144,"output":225},"cost":0.0256222}
+{"model":"gpt-6.1-terra","run":4,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":29752,"cachedInput":13440,"output":220},"cost":0.018084}
+{"model":"gpt-6.1-terra","run":5,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30533,"cachedInput":0,"output":216},"cost":0.031613}
+{"model":"gpt-6.1-terra","run":1,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":32031,"cachedInput":0,"output":222},"cost":0.033141}
+{"model":"gpt-6.1-terra","run":3,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":29914,"cachedInput":0,"output":220},"cost":0.031014}
+{"model":"gpt-6.1-terra","run":2,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":31669,"cachedInput":9984,"output":216},"cost":0.023264200000000002}
+{"model":"gpt-6.1-terra","run":2,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":20956,"cachedInput":0,"output":218},"cost":0.022046}
+{"model":"gpt-6.1-terra","run":3,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":31283,"cachedInput":12928,"output":220},"cost":0.020101400000000002}
+{"model":"gpt-6.1-terra","run":4,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":29039,"cachedInput":0,"output":221},"cost":0.030144}
+{"model":"gpt-6.1-terra","run":2,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":31050,"cachedInput":9216,"output":220},"cost":0.0233948}
+{"model":"gpt-6.1-terra","run":1,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30710,"cachedInput":0,"output":223},"cost":0.031825}
+{"model":"gpt-6.1-terra","run":5,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":29372,"cachedInput":7296,"output":225},"cost":0.023565799999999998}
+{"model":"gpt-6.1-terra","run":5,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":21973,"cachedInput":5248,"output":218},"cost":0.0180774}
+{"model":"gpt-6.1-terra","run":2,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":31005,"cachedInput":0,"output":218},"cost":0.032095}
+{"model":"gpt-6.1-terra","run":1,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":31901,"cachedInput":9856,"output":218},"cost":0.0236278}
+{"model":"gpt-6.1-terra","run":1,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":30892,"cachedInput":9088,"output":217},"cost":0.0233434}
+{"model":"gpt-6.2-sol","run":2,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":18480,"cachedInput":0,"output":265},"cost":0.03961}
+{"model":"gpt-6.2-sol","run":3,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":16228,"cachedInput":0,"output":229},"cost":0.034746}
+{"model":"gpt-6.2-sol","run":1,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":14868,"cachedInput":1792,"output":234},"cost":0.0286712}
+{"model":"gpt-6.2-sol","run":4,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":17285,"cachedInput":0,"output":274},"cost":0.03731}
+{"model":"gpt-6.2-sol","run":4,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":14552,"cachedInput":0,"output":226},"cost":0.031364}
+{"model":"gpt-6.2-sol","run":3,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":14115,"cachedInput":0,"output":261},"cost":0.03084}
+{"model":"gpt-6.2-sol","run":5,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":17916,"cachedInput":0,"output":258},"cost":0.038412}
+{"model":"gpt-6.2-sol","run":2,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":15398,"cachedInput":1792,"output":236},"cost":0.029751200000000002}
+{"model":"gpt-6.2-sol","run":2,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":15834,"cachedInput":0,"output":229},"cost":0.033958}
+{"model":"gpt-6.2-sol","run":1,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":21771,"cachedInput":2048,"output":239},"cost":0.0420408}
+{"model":"gpt-6.2-sol","run":3,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":17632,"cachedInput":0,"output":272},"cost":0.037984}
+{"model":"gpt-6.2-sol","run":5,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":15024,"cachedInput":1792,"output":227},"cost":0.0289132}
+{"model":"gpt-6.2-sol","run":5,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":7,"usage":{"input":14997,"cachedInput":0,"output":229},"cost":0.032284}
+{"model":"gpt-6.2-sol","run":1,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":13965,"cachedInput":0,"output":244},"cost":0.03037}
+{"model":"gpt-6.2-sol","run":4,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":14394,"cachedInput":0,"output":239},"cost":0.031178}
+{"model":"gpt-6.2-sol","run":3,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":8,"usage":{"input":17241,"cachedInput":2304,"output":272},"cost":0.032824400000000004}
+{"model":"gpt-6.2-sol","run":4,"variant":"시각 없음","correct":true,"stop":"done","modelCalls":8,"usage":{"input":18886,"cachedInput":4608,"output":261},"cost":0.0316268}
+{"model":"gpt-6.2-sol","run":2,"variant":"첫 요청에 한 번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":17110,"cachedInput":2304,"output":270},"cost":0.0325424}
+{"model":"gpt-6.2-sol","run":5,"variant":"지침 맨 뒤, 매번","correct":true,"stop":"done","modelCalls":7,"usage":{"input":20574,"cachedInput":0,"output":234},"cost":0.043488}
+{"model":"gpt-6.2-sol","run":1,"variant":"지침 맨 앞, 매번","correct":true,"stop":"done","modelCalls":8,"usage":{"input":13719,"cachedInput":0,"output":262},"cost":0.030058}

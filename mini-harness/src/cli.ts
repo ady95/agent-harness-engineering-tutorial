@@ -3,6 +3,8 @@
 //   --approval read|write|all (묻지 않고 실행할 범위. 기본값 write)
 //   --edit replace|hashline|patch|write|line-hash|line-number (파일을 고치는 방법. 기본값 replace)
 //   --code lsp,ast (코드의 의미와 구조를 다루는 도구. lsp는 프로젝트에 설치된 언어 서버를 실행한다)
+//   --no-rules (프로젝트의 AGENTS.md와 .agents/rules를 읽지 않는다. 믿을 수 없는 저장소에서 쓴다)
+//   --show-prompt (모델을 부르지 않고 시스템 프롬프트만 보여 준다)
 //   --pass-env 이름,이름 (비밀로 보이는 환경 변수 가운데 명령에 넘길 것)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
@@ -13,8 +15,10 @@ import { astTools } from "./ast-tools.ts";
 import { createCallModel } from "./call-model.ts";
 import { CodeIntel } from "./code-intel.ts";
 import { createCodeTools, withDiagnostics } from "./code-tools.ts";
+import { buildInstructions } from "./instructions.ts";
 import { costOf, loadModels } from "./models.ts";
 import { ProcessTable } from "./process-table.ts";
+import { ProjectRules, withFileRules } from "./project-rules.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
 import { EDIT_MODES, toolsFor, type EditMode } from "./tools.ts";
 
@@ -29,6 +33,8 @@ const { values, positionals } = parseArgs({
     approval: { type: "string", default: "write" },
     edit: { type: "string", default: "replace" },
     code: { type: "string", default: "" },
+    "no-rules": { type: "boolean", default: false },
+    "show-prompt": { type: "boolean", default: false },
     "pass-env": { type: "string", default: "" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
@@ -37,7 +43,7 @@ const { values, positionals } = parseArgs({
   },
 });
 const request = positionals.join(" ");
-if (!request && !values.chat) {
+if (!request && !values.chat && !values["show-prompt"]) {
   console.error('사용법: bun src/cli.ts [--cwd 작업폴더] [--chat] "요청"');
   process.exit(2);
 }
@@ -49,10 +55,6 @@ const models = (values.model?.split(",") ?? Object.keys(catalog).slice(0, 1)).ma
   return model;
 });
 if (values["max-cost"] && models.some((model) => !model.price)) throw new Error("--max-cost를 쓰려면 모델 정보에 price가 필요합니다.");
-
-const INSTRUCTIONS = `당신은 코딩 에이전트입니다. 도구로 작업 폴더의 파일을 확인하고 고쳐 사용자의 요청을 해결하세요.
-추측하지 말고 필요한 파일을 읽은 뒤 고치세요. 고친 뒤에는 테스트를 실행해 확인하세요.
-일이 끝나면 도구를 부르지 말고 무엇을 했는지 짧게 답하세요.`;
 
 const oneLine = (text: string, max: number) => {
   const line = text.replace(/\s+/g, " ").trim();
@@ -97,8 +99,17 @@ process.on("exit", () => intel?.dispose());
 let tools = [...toolsFor(values.edit as EditMode, processes), ...(code.includes("ast") ? astTools : [])];
 if (intel) tools = withDiagnostics([...tools, ...createCodeTools(intel)], intel);
 
+const rules = values["no-rules"] ? undefined : await ProjectRules.load(cwd);
+if (rules) tools = withFileRules(tools, rules);
+const instructions = buildInstructions({ tools: tools.map(({ name }) => name), cwd, rules: rules?.always });
+if (values["show-prompt"]) {
+  console.log(instructions);
+  process.exit(0);
+}
+if (!values.json) for (const { path, text } of rules?.always ?? []) console.log(`지침  ${visible(path)} (${text.length.toLocaleString()}자)`);
+
 const agent = new Agent({
-  instructions: INSTRUCTIONS,
+  instructions,
   tools: new ToolRuntime(tools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd }),
   callModel: createCallModel(models),
   limits: {
