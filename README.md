@@ -76,6 +76,16 @@ bun mini-harness/src/cli.ts --models mini-harness/models.json --model sol --cwd 
 
 모델의 주소, 지원 기능, 단가는 [mini-harness/models.json](mini-harness/models.json)에 적습니다. 측정 결과는 [reports/ch06](reports/ch06)에 있습니다.
 
+## 07장: 멈추고, 이어 가고, 끼어들기
+
+```bash
+bun chapters/ch07/interrupt.ts                                     # 도구 실행 중에 멈췄다가 이어 가기, 도중 지시
+bun chapters/ch07/repeat.ts                                        # 같은 행동을 되풀이할 때의 알림
+bun mini-harness/src/cli.ts --chat --cwd ~/mini-practice           # 대화 모드. Ctrl+C로 멈추고 /continue로 이어 간다
+```
+
+`--max-tokens`와 `--max-cost`로 한도를 정할 수 있습니다. 측정 결과는 [reports/ch07](reports/ch07)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |
