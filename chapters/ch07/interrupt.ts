@@ -4,7 +4,7 @@ import { Agent } from "../../mini-harness/src/agent.ts";
 import { createCallModel } from "../../mini-harness/src/call-model.ts";
 import { loadModels } from "../../mini-harness/src/models.ts";
 import type { Message } from "../../mini-harness/src/provider.ts";
-import type { Tool } from "../../mini-harness/src/tools.ts";
+import { ToolRuntime, type Tool } from "../../mini-harness/src/tool-runtime.ts";
 
 /** 가게마다 재고를 세는 데 2초씩 걸리는 도구 */
 const stock: Record<string, number> = { 강남: 12, 부산: 7, 제주: 3 };
@@ -12,17 +12,18 @@ const countStock: Tool = {
   name: "count_stock",
   description: "가게 하나의 우산 재고를 센다. 가게: 강남, 부산, 제주",
   parameters: { type: "object", properties: { store: { type: "string" } }, required: ["store"], additionalProperties: false },
+  tier: "read",
   async execute({ store }, { signal }) {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(resolve, 2000);
-      signal?.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
+      signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
     });
     return `${store} ${stock[store!] ?? 0}개`;
   },
 };
 
 const callModel = createCallModel(Object.values(await loadModels()).slice(0, 1));
-const create = () => new Agent({ cwd: ".", instructions: "도구로 확인한 사실만 짧게 답하세요.", tools: [countStock], callModel });
+const create = () => new Agent({ instructions: "도구로 확인한 사실만 짧게 답하세요.", tools: new ToolRuntime([countStock], { cwd: "." }), callModel });
 const show = (message: Message) => {
   if (message.role !== "assistant") return console.log(`  ${message.role === "user" ? "사용자" : "결과  "}  ${message.text}`);
   for (const part of message.content) console.log(`  모델    ${part.type === "text" ? part.text : `${part.name} ${part.arguments}`}`);

@@ -1,5 +1,6 @@
 // 사용법: bun src/cli.ts [선택 사항] "요청"
 //   --cwd 작업폴더   --models models.json   --model 이름,대체모델   --chat   --json
+//   --approval read|write|all (묻지 않고 실행할 범위. 기본값 write)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -7,6 +8,7 @@ import { parseArgs } from "node:util";
 import { Agent, type RunResult } from "./agent.ts";
 import { createCallModel } from "./call-model.ts";
 import { costOf, loadModels } from "./models.ts";
+import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
 import { minimalTools } from "./tools.ts";
 
 const { values, positionals } = parseArgs({
@@ -17,6 +19,7 @@ const { values, positionals } = parseArgs({
     model: { type: "string" },
     chat: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
+    approval: { type: "string", default: "write" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -41,10 +44,29 @@ const INSTRUCTIONS = `당신은 코딩 에이전트입니다. 도구로 작업 �
 추측하지 말고 필요한 파일을 읽은 뒤 고치세요. 고친 뒤에는 테스트를 실행해 확인하세요.
 일이 끝나면 도구를 부르지 말고 무엇을 했는지 짧게 답하세요.`;
 
+const oneLine = (text: string, max: number) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max)}…` : line;
+};
+
+if (!["read", "write", "all"].includes(values.approval)) throw new Error("--approval은 read, write, all 가운데 하나입니다.");
+
+// 터미널에서 한 줄을 기다리는 곳은 한 군데다. 승인을 묻는 동안에는 그 줄이 대답이 된다.
+const interactive = values.chat || (process.stdin.isTTY && !values.json);
+const lines = interactive ? createInterface({ input: process.stdin, output: process.stdout, prompt: "> " }) : undefined;
+let answer: ((approved: boolean) => void) | undefined;
+const approve: Approve = ({ tool, args }, signal) => {
+  if (!lines) return Promise.reject(new Error("허락을 물어볼 화면이 없어 실행하지 않았습니다. 이 도구 없이 할 수 있는 데까지만 하고, 확인하지 못한 것을 알려 주세요."));
+  process.stdout.write(`허락  ${tool.name} ${oneLine(JSON.stringify(args), 100)} 실행할까요? (y/n) `);
+  return new Promise((resolve, reject) => {
+    answer = resolve;
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  }).finally(() => { answer = undefined; }) as Promise<boolean>;
+};
+
 const agent = new Agent({
-  cwd: resolve(values.cwd),
   instructions: INSTRUCTIONS,
-  tools: minimalTools,
+  tools: new ToolRuntime(minimalTools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
   callModel: createCallModel(models),
   limits: {
     modelCalls: Number(values["max-steps"]),
@@ -61,10 +83,6 @@ if (values.json) {
   process.exit(result.stop === "done" ? 0 : 1);
 }
 
-const oneLine = (text: string, max: number) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max)}…` : line;
-};
 agent.subscribe((event) => {
   if (event.type === "text") process.stdout.write(event.delta);
   if (event.type === "message" && event.message.role === "assistant" && event.message.content.some((part) => part.type === "text")) process.stdout.write("\n");
@@ -87,28 +105,33 @@ function printResult(result: RunResult) {
 // Ctrl+C: 실행 중이면 작업만 멈추고, 쉬고 있으면 프로그램을 끝낸다.
 const interrupt = () => (agent.state === "idle" ? process.exit(0) : agent.abort());
 
+lines?.on("SIGINT", interrupt);
+process.on("SIGINT", interrupt);
+lines?.on("line", (line) => {
+  if (answer) answer(line.trim().toLowerCase() === "y");
+  else if (values.chat) handleLine(line.trim());
+});
+let handleLine = (_text: string) => {};
+
 if (!values.chat) {
-  process.once("SIGINT", interrupt);
   const result = await agent.prompt(request, timeout());
+  lines?.close();
   process.exitCode = result.stop === "done" ? 0 : 1;
 } else {
+  const prompt = () => lines!.prompt();
   console.log("실행 중에 입력하면 지시를 더하고, Ctrl+C를 누르면 멈춥니다. /continue는 이어서 하기, /exit는 끝내기입니다.");
-  const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: "> " });
-  lines.on("SIGINT", interrupt);
-  process.on("SIGINT", interrupt);
   const start = async (run: () => Promise<RunResult>) => {
     try { await run(); } catch (error) { console.log(error instanceof Error ? error.message : error); }
-    lines.prompt();
+    prompt();
   };
-  let running = request ? start(() => agent.prompt(request, timeout())) : Promise.resolve(lines.prompt());
-  lines.on("line", (line) => {
-    const text = line.trim();
+  let running = request ? start(() => agent.prompt(request, timeout())) : Promise.resolve(prompt());
+  handleLine = (text) => {
     if (text === "/exit") process.exit(0);
     if (!text) return;
     if (agent.state !== "idle") {
       agent.steer(text);
       console.log("대기  다음 판단 전에 전달합니다.");
     } else running = start(() => (text === "/continue" ? agent.resume(timeout()) : agent.prompt(text, timeout())));
-  });
-  lines.on("close", async () => { await running; process.exit(0); });
+  };
+  lines!.on("close", async () => { await running; process.exit(0); });
 }

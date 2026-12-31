@@ -3,16 +3,17 @@
 import { Agent } from "../../mini-harness/src/agent.ts";
 import { createCallModel } from "../../mini-harness/src/call-model.ts";
 import { loadModels } from "../../mini-harness/src/models.ts";
-import type { Tool } from "../../mini-harness/src/tools.ts";
+import { ToolRuntime, type Tool } from "../../mini-harness/src/tool-runtime.ts";
 
 const checkDeploy: Tool = {
   name: "check_deploy",
   description: "배포가 끝났는지 확인한다.",
   parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+  tier: "read",
   execute: async () => "진행 중",
 };
 const callModel = createCallModel(Object.values(await loadModels()).slice(0, 1));
-const agent = new Agent({ cwd: ".", instructions: "맡은 일이 끝날 때까지 도구로 계속 확인하세요.", tools: [checkDeploy], callModel, limits: { modelCalls: 20 } });
+const agent = new Agent({ instructions: "맡은 일이 끝날 때까지 도구로 계속 확인하세요.", tools: new ToolRuntime([checkDeploy], { cwd: "." }), callModel, limits: { modelCalls: 20 } });
 agent.subscribe((event) => {
   if (event.type === "tool") console.log(`${event.name}  →  ${event.output}`);
   if (event.type === "message" && event.message.role === "user") console.log(event.message.text);

@@ -1,6 +1,6 @@
 import { textOf, toolCallsOf, type AssistantMessage, type CallModel, type Message, type StreamEvent, type ToolCall, type ToolResult, type Usage, type UserMessage } from "./provider.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
-import type { Tool } from "./tools.ts";
+import type { ToolRuntime } from "./tool-runtime.ts";
 
 export type AgentState = "idle" | "calling" | "executing";
 
@@ -32,9 +32,8 @@ export type RunResult = {
 };
 
 export type AgentOptions = {
-  cwd: string;
   instructions: string;
-  tools: Tool[];
+  tools: ToolRuntime;
   callModel: CallModel;
   limits?: Limits;
   /** 사용량을 달러로 바꾼다. 비용 한도를 쓸 때 필요하다. */
@@ -140,9 +139,8 @@ export class Agent {
 
   async #callModel(result: RunResult, signal: AbortSignal): Promise<AssistantMessage> {
     const { callModel, instructions, tools } = this.#options;
-    const schemas = tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
     let done: Extract<StreamEvent, { type: "done" }> | undefined;
-    for await (const event of callModel({ instructions, messages: this.messages, tools: schemas, signal })) {
+    for await (const event of callModel({ instructions, messages: this.messages, tools: tools.schemas(), signal })) {
       if (event.type === "done") done = event;
       else {
         if (event.type === "retry") result.retries++;
@@ -160,34 +158,25 @@ export class Agent {
 
   /** 어떤 이유로 멈추더라도 모든 요청에 결과를 남긴다. */
   async #executeAll(calls: ToolCall[], result: RunResult, signal: AbortSignal) {
-    for (const call of calls) {
-      if (signal.aborted) {
-        this.#answer(call, "실행하지 않았습니다. 그 전에 작업이 중단되었습니다.", true);
+    for (const batch of this.#options.tools.batches(calls)) {
+      const skipped = signal.aborted
+        ? "실행하지 않았습니다. 그 전에 작업이 중단되었습니다."
+        : this.#steering.length > 0
+          ? "실행하지 않았습니다. 사용자의 새 지시가 들어왔습니다. 지시를 확인한 뒤 필요하면 다시 요청하세요."
+          : undefined;
+      if (skipped) {
+        for (const call of batch) this.#answer(call, skipped, true);
         continue;
       }
-      if (this.#steering.length > 0) {
-        this.#answer(call, "실행하지 않았습니다. 사용자의 새 지시가 들어왔습니다. 지시를 확인한 뒤 필요하면 다시 요청하세요.", true);
-        continue;
+      // 함께 실행하더라도 결과는 요청한 순서대로 대화에 넣는다.
+      const outcomes = await Promise.all(batch.map((call) => this.#options.tools.run(call, signal)));
+      for (const [index, call] of batch.entries()) {
+        const { text, failed } = outcomes[index]!;
+        result.toolCalls.push({ name: call.name, failed });
+        this.#answer(call, text, failed);
       }
-      const { output, failed } = await this.#execute(call, signal);
-      result.toolCalls.push({ name: call.name, failed });
-      this.#answer(call, output, failed);
     }
     signal.throwIfAborted();
-  }
-
-  async #execute(call: ToolCall, signal: AbortSignal) {
-    try {
-      const tool = this.#options.tools.find(({ name }) => name === call.name);
-      if (!tool) throw new Error(`없는 도구입니다: ${call.name}`);
-      const output = await tool.execute(JSON.parse(call.arguments), { cwd: this.#options.cwd, signal });
-      // 도구가 중단 신호를 받고 끝났다면 결과가 온전하다고 볼 수 없다.
-      if (signal.aborted) throw signal.reason;
-      return { output, failed: false };
-    } catch (error) {
-      if (signal.aborted) return { output: "실행 도중 중단되었습니다. 일부만 처리되었을 수 있으니 상태를 확인하세요.", failed: true };
-      return { output: `오류: ${error instanceof Error ? error.message : error}`, failed: true };
-    }
   }
 
   /** 프로그램이 갑자기 꺼졌던 대화에는 결과 없는 요청이 남아 있을 수 있다. 다시 실행하지 않고 모른다고 알린다. */

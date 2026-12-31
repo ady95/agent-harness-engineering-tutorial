@@ -8,7 +8,7 @@ const SOURCE = join(import.meta.dir, "../../mini-harness");
 export const createMini = (...options: string[]): Harness => async ({ issue, dir, timeoutSec }) => {
   const run = await runInDocker(
     dir,
-    ["bun", "/mini-harness/src/cli.ts", "--json", "--timeout", String(timeoutSec), ...options, `${issue}\n\n테스트 파일은 바꾸지 마세요.`],
+    ["bun", "/mini-harness/src/cli.ts", "--json", "--approval", "all", "--timeout", String(timeoutSec), ...options, `${issue}\n\n테스트 파일은 바꾸지 마세요.`],
     {
       args: ["-v", `${SOURCE}:/mini-harness:ro`, "-e", "OPENAI_API_KEY", "-e", "OPENAI_BASE_URL", "-e", "OPENAI_MODEL", "-e", "OPENAI_REASONING_EFFORT"],
       timeoutSec: timeoutSec + 10,

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent, type AgentEvent, type AgentOptions } from "../src/agent.ts";
 import type { AssistantMessage, CallModel, Message } from "../src/provider.ts";
-import { minimalTools, type Tool } from "../src/tools.ts";
+import { ToolRuntime, type Tool } from "../src/tool-runtime.ts";
+import { minimalTools } from "../src/tools.ts";
 
 let cwd: string;
 beforeEach(async () => { cwd = await mkdtemp(join(tmpdir(), "mini-")); });
@@ -25,8 +26,8 @@ function fakeModel(...turns: Content[]) {
   };
   return { callModel, seen };
 }
-const create = (callModel: CallModel, options: Partial<AgentOptions> = {}) =>
-  new Agent({ cwd, instructions: "", tools: minimalTools, callModel, ...options });
+const create = (callModel: CallModel, options: Partial<AgentOptions> = {}, tools: Tool[] = minimalTools) =>
+  new Agent({ instructions: "", tools: new ToolRuntime(tools, { cwd }), callModel, ...options });
 const run = (callModel: CallModel, options?: Partial<AgentOptions>) => create(callModel, options).prompt("부탁해요");
 const texts = (messages: Message[]) => messages.map((message) => (message.role === "assistant" ? "assistant" : message.text));
 
@@ -86,10 +87,11 @@ function slowTool() {
   let release = () => {};
   const started = Promise.withResolvers<void>();
   const tool: Tool = {
-    name: "slow", description: "", parameters: {},
+    name: "slow", description: "", tier: "exec",
+    parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
     execute: (_args, { signal }) => new Promise((resolve, reject) => {
       release = () => resolve("끝까지 실행함");
-      signal?.addEventListener("abort", () => reject(signal.reason));
+      signal.addEventListener("abort", () => reject(signal.reason));
       started.resolve();
     }),
   };
@@ -109,7 +111,7 @@ test("상태는 쉬는 중에서 시작해 쉬는 중으로 끝난다", async ()
 test("도구 실행 중에 멈춰도 모든 요청에 결과가 있고, 이어서 할 수 있다", async () => {
   const { tool, started } = slowTool();
   const { callModel, seen } = fakeModel([call("c1", "slow", {}), call("c2", "slow", {})], [answer("이어서 끝냄")]);
-  const agent = create(callModel, { tools: [tool] });
+  const agent = create(callModel, {}, [tool]);
   const running = agent.prompt("부탁해요");
   await started;
   agent.abort();
@@ -130,7 +132,7 @@ test("끝난 대화는 이어서 할 수 없다", async () => {
 test("실행 중의 지시는 도구가 끝난 뒤 전달되고 남은 도구는 건너뛴다", async () => {
   const { tool, started, release } = slowTool();
   const { callModel, seen } = fakeModel([call("c1", "slow", {}), call("c2", "slow", {})], [answer("끝")]);
-  const agent = create(callModel, { tools: [tool] });
+  const agent = create(callModel, {}, [tool]);
   const running = agent.prompt("부탁해요");
   await started;
   agent.steer("방향을 바꿔 주세요");

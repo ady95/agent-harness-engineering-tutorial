@@ -86,6 +86,17 @@ bun mini-harness/src/cli.ts --chat --cwd ~/mini-practice           # 대화 모�
 
 `--max-tokens`와 `--max-cost`로 한도를 정할 수 있습니다. 측정 결과는 [reports/ch07](reports/ch07)에 있습니다.
 
+## 08장: 도구를 안전하게 실행하기
+
+```bash
+bun chapters/ch08/parallel.ts                                      # 이어진 읽기만 함께 실행하기. 모델을 부르지 않는다
+bun mini-harness/src/cli.ts --approval read --cwd ~/mini-practice "README의 오타를 고쳐 주세요."  # 쓰기도 물어보기
+bun experiments/e01-tool-description/run.ts --repeat 3 --out e01.jsonl   # 실험 E01. 모델을 432번 부른다
+bun experiments/e01-tool-description/summarize.ts e01.jsonl
+```
+
+이제 코드를 실행하는 도구는 기본으로 허락을 구합니다. 화면이 없는 곳에서는 실행하지 않으므로, 격리된 환경에서 자동으로 돌릴 때는 `--approval all`을 지정하세요. 결과는 [reports/ch08](reports/ch08)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |
@@ -93,9 +104,10 @@ bun mini-harness/src/cli.ts --chat --cwd ~/mini-practice           # 대화 모�
 | [mini-harness](mini-harness) | 장마다 기능을 더해 가는 코딩 에이전트 |
 | [benchmarks](benchmarks) | 평가 과제, 비교용 하네스, 실행기와 채점기 |
 | [chapters](chapters) | 장별 실습 코드 |
+| [experiments](experiments) | 한 가지만 바꾸어 비교하는 실험 |
 | [reports](reports) | 실험 결과와 분석 |
 
-집필이 진행되면서 `experiments`, `datasets`, `scripts` 폴더가 추가됩니다.
+집필이 진행되면서 `datasets`, `scripts` 폴더가 추가됩니다.
 
 ## MiniHarness 발전 단계
 
