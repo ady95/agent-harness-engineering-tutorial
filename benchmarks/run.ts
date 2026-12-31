@@ -2,7 +2,7 @@
 import { appendFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { mini } from "./harnesses/mini";
+import { createMini } from "./harnesses/mini";
 import { omp } from "./harnesses/omp";
 import { createOneShot } from "./harnesses/one-shot";
 import { EFFORT, env, type Harness } from "./harnesses/types";
@@ -12,7 +12,8 @@ const HARNESSES: Record<string, Harness> = {
   "one-shot": createOneShot(1),
   feedback: createOneShot(3),
   omp,
-  h0: mini,
+  h0: createMini(),
+  "mini-chat": createMini("--models", "/mini-harness/models.json", "--model", "terra-chat"),
 };
 
 const { values } = parseArgs({

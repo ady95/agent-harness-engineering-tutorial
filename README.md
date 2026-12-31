@@ -65,6 +65,17 @@ bun chapters/ch05/repeat.ts                                        # 반복 횟�
 
 MiniHarness는 허락을 구하지 않고 파일을 고칩니다. 복사본에서 실행하세요. 측정 결과는 [reports/ch05](reports/ch05)에 있습니다.
 
+## 06장: 모델 바꿔 끼우기
+
+```bash
+bun chapters/ch06/stream.ts                                        # 첫 글자가 오는 시간과 응답 중단
+bun chapters/ch06/switch-model.ts                                  # 대화 하나를 세 모델 설정이 이어받기
+bun chapters/ch06/cost.ts terra reports/ch05/h0.jsonl              # 측정 기록에 단가 적용하기
+bun mini-harness/src/cli.ts --models mini-harness/models.json --model sol --cwd ~/mini-practice "연체료 버그를 고쳐 주세요."
+```
+
+모델의 주소, 지원 기능, 단가는 [mini-harness/models.json](mini-harness/models.json)에 적습니다. 측정 결과는 [reports/ch06](reports/ch06)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |

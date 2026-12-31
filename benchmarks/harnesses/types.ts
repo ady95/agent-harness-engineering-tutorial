@@ -6,6 +6,7 @@ export type HarnessResult = {
   /** 하네스가 정상적으로 끝나지 못한 이유 */
   error?: string;
   /** 도구를 쓰는 하네스가 남기는 기록 */
+  retries?: number;
   toolCalls?: { name: string; failed: boolean }[];
   answer?: string;
 };

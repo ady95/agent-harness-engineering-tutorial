@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { ToolSchema } from "./model.ts";
+import type { ToolSchema } from "./provider.ts";
 
 export type Tool = ToolSchema & {
   execute: (args: Record<string, string>, context: { cwd: string; signal?: AbortSignal }) => Promise<string>;

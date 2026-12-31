@@ -1,0 +1,38 @@
+{
+  "terra": {
+    "id": "gpt-6.1-terra",
+    "api": "responses",
+    "baseUrl": "$OPENAI_BASE_URL",
+    "apiKeyEnv": "OPENAI_API_KEY",
+    "reasoning": "low",
+    "strictTools": true,
+    "contextWindow": 1050000,
+    "price": { "input": 1, "cachedInput": 0.05, "output": 5 }
+  },
+  "terra-chat": {
+    "id": "gpt-6.1-terra",
+    "api": "chat",
+    "baseUrl": "$OPENAI_BASE_URL",
+    "apiKeyEnv": "OPENAI_API_KEY",
+    "reasoning": "low",
+    "strictTools": true,
+    "contextWindow": 1050000,
+    "price": { "input": 1, "cachedInput": 0.05, "output": 5 }
+  },
+  "sol": {
+    "id": "gpt-6.2-sol",
+    "api": "responses",
+    "baseUrl": "$OPENAI_BASE_URL",
+    "apiKeyEnv": "OPENAI_API_KEY",
+    "reasoning": "low",
+    "strictTools": true,
+    "contextWindow": 1050000,
+    "price": { "input": 2, "cachedInput": 0.1, "output": 10 }
+  },
+  "broken": {
+    "id": "no-such-model",
+    "api": "responses",
+    "baseUrl": "$OPENAI_BASE_URL",
+    "apiKeyEnv": "OPENAI_API_KEY"
+  }
+}
