@@ -60,7 +60,7 @@ const runTests: Tool = {
   description: "bun test를 실행하고 결과를 보여 준다.",
   parameters: parameters({}),
   async execute(_args, { cwd, signal }) {
-    const child = Bun.spawn(["bun", "test"], { cwd, signal, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const child = Bun.spawn([process.execPath, "test"], { cwd, signal, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
     ]);

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { runAgent } from "../src/agent.ts";
+import { Agent } from "../src/agent.ts";
 import { createCallModel } from "../src/call-model.ts";
 import { costOf } from "../src/models.ts";
 import type { AssistantMessage, Message, ModelInfo, StreamEvent } from "../src/provider.ts";
@@ -103,14 +103,11 @@ test("고칠 수 없는 오류는 다시 시도하지 않고 다음 모델로 �
 
 test("응답을 받는 도중에 멈추면 연결도 끊는다", async () => {
   const { model, requests, isClosed } = fakeApi({ events: RESPONSES.slice(0, 3), open: true });
-  const stop = new AbortController();
-  const result = await runAgent({
-    request: "읽어 줘", cwd: ".", instructions: "", tools: [], signal: stop.signal,
-    callModel: createCallModel([model("responses")]),
-    onEvent: (event) => { if (event.type === "text") stop.abort(new Error("그만")); },
-  });
+  const agent = new Agent({ cwd: ".", instructions: "", tools: [], callModel: createCallModel([model("responses")]) });
+  agent.subscribe((event) => { if (event.type === "text") agent.abort("그만"); });
+  const result = await agent.prompt("읽어 줘");
   await Bun.sleep(50);
-  expect(result).toMatchObject({ stop: "aborted", modelCalls: 0 });
+  expect(result).toMatchObject({ stop: "aborted", modelCalls: 0, error: "그만" });
   expect(requests).toHaveLength(1);
   expect(isClosed()).toBe(true);
 });

@@ -8,7 +8,9 @@ export type AssistantMessage = {
   native?: unknown[];
 };
 export type ToolResult = { role: "tool"; callId: string; text: string; failed: boolean };
-export type Message = { role: "user"; text: string } | AssistantMessage | ToolResult;
+/** source가 harness이면 사람이 아니라 하네스가 넣은 알림이다. */
+export type UserMessage = { role: "user"; text: string; source?: "harness" };
+export type Message = UserMessage | AssistantMessage | ToolResult;
 
 export type ToolSchema = { name: string; description: string; parameters: object };
 export type Usage = { input: number; cachedInput: number; output: number };
