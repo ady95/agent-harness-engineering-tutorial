@@ -13,6 +13,8 @@ const HARNESSES: Record<string, Harness> = {
   feedback: createOneShot(3),
   omp,
   h0: createMini(),
+  "mini-write": createMini("--edit", "write"),
+  "mini-patch": createMini("--edit", "patch"),
   "mini-chat": createMini("--models", "/mini-harness/models.json", "--model", "terra-chat"),
 };
 

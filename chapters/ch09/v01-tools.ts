@@ -1,5 +1,5 @@
 // 비교용으로 남겨 둔 v0.1의 탐색 도구. 모든 경로를 보여 주고 파일 전체를 읽는다.
-import { inside } from "../../mini-harness/src/tools.ts";
+import { inside } from "../../mini-harness/src/paths.ts";
 import { strings } from "../../mini-harness/src/schema.ts";
 import type { Tool } from "../../mini-harness/src/tool-runtime.ts";
 

@@ -107,6 +107,17 @@ bun chapters/ch09/formats.ts --repo ~/oh-my-pi                     # 검색 결�
 
 이제 에이전트는 `find_files`, `search_text`, `read_file`로 코드를 찾습니다. Git이 있으면 `.gitignore`를 따릅니다. 결과는 [reports/ch09](reports/ch09)에 있습니다.
 
+## 10장: 필요한 부분만 고치기
+
+```bash
+bun mini-harness/src/cli.ts --edit patch --cwd ~/mini-practice "연체료 버그를 고쳐 주세요."   # replace(기본값), patch, write
+bun benchmarks/edits/run.ts --repeat 1 --out edits.jsonl           # 편집만 따로 재는 문제 12개
+bun benchmarks/edits/summarize.ts edits.jsonl
+bun chapters/ch10/recover.ts --repeat 1                            # 오류 안내에 따라 실패에서 회복하는지
+```
+
+결과는 [reports/ch10](reports/ch10)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |

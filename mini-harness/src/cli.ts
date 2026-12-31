@@ -1,6 +1,7 @@
 // 사용법: bun src/cli.ts [선택 사항] "요청"
 //   --cwd 작업폴더   --models models.json   --model 이름,대체모델   --chat   --json
 //   --approval read|write|all (묻지 않고 실행할 범위. 기본값 write)
+//   --edit replace|patch|write (파일을 고치는 방법. 기본값 replace)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -9,7 +10,7 @@ import { Agent, type RunResult } from "./agent.ts";
 import { createCallModel } from "./call-model.ts";
 import { costOf, loadModels } from "./models.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
-import { codingTools } from "./tools.ts";
+import { EDIT_TOOLS, toolsFor, type EditMode } from "./tools.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -20,6 +21,7 @@ const { values, positionals } = parseArgs({
     chat: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     approval: { type: "string", default: "write" },
+    edit: { type: "string", default: "replace" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -50,6 +52,7 @@ const oneLine = (text: string, max: number) => {
 };
 
 if (!["read", "write", "all"].includes(values.approval)) throw new Error("--approval은 read, write, all 가운데 하나입니다.");
+if (!Object.hasOwn(EDIT_TOOLS, values.edit)) throw new Error(`--edit은 ${Object.keys(EDIT_TOOLS).join(", ")} 가운데 하나입니다.`);
 
 // 터미널에서 한 줄을 기다리는 곳은 한 군데다. 승인을 묻는 동안에는 그 줄이 대답이 된다.
 const interactive = values.chat || (process.stdin.isTTY && !values.json);
@@ -66,7 +69,7 @@ const approve: Approve = ({ tool, args }, signal) => {
 
 const agent = new Agent({
   instructions: INSTRUCTIONS,
-  tools: new ToolRuntime(codingTools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
+  tools: new ToolRuntime(toolsFor(values.edit as EditMode).map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
   callModel: createCallModel(models),
   limits: {
     modelCalls: Number(values["max-steps"]),
