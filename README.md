@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 12장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 13장까지 들어 있습니다.
 
 ## 준비
 
@@ -148,6 +148,27 @@ docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/
 ```
 
 `run_tests` 도구는 `run_command`로 바뀌었습니다. 비밀로 보이는 환경 변수는 명령에 넘기지 않으며, 필요하면 `--pass-env 이름`으로 허용합니다. 결과는 [reports/ch12](reports/ch12)에 있습니다.
+
+## 13장: 코드 구조를 이해하는 에이전트
+
+```bash
+(cd mini-harness && bun install)                                   # 13장부터 외부 패키지를 쓴다
+bun chapters/ch13/compare.ts                                       # 텍스트, 구문 트리, 언어 서버로 찾은 결과 비교. 모델을 부르지 않는다
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --code lsp,ast "round 함수의 이름을 roundToUnit으로 바꿔 주세요."
+```
+
+`--code lsp`는 **작업할 프로젝트에 설치된** TypeScript(7 이상)의 언어 서버를 실행합니다. 믿을 수 있는 프로젝트에서만 켜세요.
+
+아래 실험은 모델이 만든 명령을 묻지 않고 실행하므로 컨테이너 안에서만 시작합니다. `bun install`도 컨테이너와 같은 Linux에서 해야 합니다.
+
+```bash
+mkdir -p out
+docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/out":/out harness-book:19.9.0 \
+  bun /repo/experiments/e03-signature-change/run.ts --repeat 1 --out /out/e03.jsonl     # 도구 조합 6개 × 과제 2개
+bun experiments/e03-signature-change/summarize.ts out/e03.jsonl
+```
+
+결과는 [reports/ch13](reports/ch13)에 있습니다.
 
 ## 폴더 구성
 

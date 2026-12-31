@@ -2,13 +2,17 @@
 //   --cwd 작업폴더   --models models.json   --model 이름,대체모델   --chat   --json
 //   --approval read|write|all (묻지 않고 실행할 범위. 기본값 write)
 //   --edit replace|hashline|patch|write|line-hash|line-number (파일을 고치는 방법. 기본값 replace)
+//   --code lsp,ast (코드의 의미와 구조를 다루는 도구. lsp는 프로젝트에 설치된 언어 서버를 실행한다)
 //   --pass-env 이름,이름 (비밀로 보이는 환경 변수 가운데 명령에 넘길 것)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { Agent, type RunResult } from "./agent.ts";
+import { astTools } from "./ast-tools.ts";
 import { createCallModel } from "./call-model.ts";
+import { CodeIntel } from "./code-intel.ts";
+import { createCodeTools, withDiagnostics } from "./code-tools.ts";
 import { costOf, loadModels } from "./models.ts";
 import { ProcessTable } from "./process-table.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
@@ -24,6 +28,7 @@ const { values, positionals } = parseArgs({
     json: { type: "boolean", default: false },
     approval: { type: "string", default: "write" },
     edit: { type: "string", default: "replace" },
+    code: { type: "string", default: "" },
     "pass-env": { type: "string", default: "" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
@@ -84,9 +89,17 @@ const processes = new ProcessTable({ passEnv: values["pass-env"].split(",") });
 process.on("exit", () => processes.dispose());
 for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
 
+const cwd = resolve(values.cwd);
+const code = values.code.split(",").filter(Boolean);
+if (code.some((name) => !["lsp", "ast"].includes(name))) throw new Error("--code는 lsp, ast 가운데에서 고릅니다.");
+const intel = code.includes("lsp") ? new CodeIntel(cwd) : undefined;
+process.on("exit", () => intel?.dispose());
+let tools = [...toolsFor(values.edit as EditMode, processes), ...(code.includes("ast") ? astTools : [])];
+if (intel) tools = withDiagnostics([...tools, ...createCodeTools(intel)], intel);
+
 const agent = new Agent({
   instructions: INSTRUCTIONS,
-  tools: new ToolRuntime(toolsFor(values.edit as EditMode, processes).map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd: resolve(values.cwd) }),
+  tools: new ToolRuntime(tools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd }),
   callModel: createCallModel(models),
   limits: {
     modelCalls: Number(values["max-steps"]),
