@@ -22,7 +22,9 @@ const FORMAT = `아래 형식으로 요약하세요. 쓸 것이 없는 항목은
 
 짧게 쓰되 값과 이름은 바꾸거나 어림하지 마세요. 확인하지 않은 일을 했다고 쓰지 마세요.`;
 
-export type Compaction = { before: number; after: number; messages: number; summary: string };
+/** 세션에 저장했다가 되살릴 것. from은 요약한 메시지의 수다. */
+export type CompactorState = { from: number; summary: string; head: Message };
+export type Compaction = { before: number; after: number; messages: number; summary: string; state: CompactorState };
 export type CompactorOptions = {
   /** 한 번의 요청에 넣을 입력 토큰의 한도(어림값). 넘으면 압축한다. */
   budget: number;
@@ -48,6 +50,13 @@ export class Compactor {
 
   constructor(options: CompactorOptions) {
     this.#options = { keep: 0.2, format: FORMAT, copy: true, ...options };
+  }
+
+  /** 저장해 둔 요약에서 이어 간다. 없으면 요약하지 않은 처음으로 돌아간다. */
+  restore(state?: CompactorState): void {
+    this.#from = state?.from ?? 0;
+    this.#summary = state?.summary ?? "";
+    this.#head = state?.head;
   }
 
   /** 예산이 남았어도 다음 요청 전에 압축한다. 이때는 최근 대화도 마지막 답만 남긴다. */
@@ -112,7 +121,7 @@ export class Compactor {
     this.#summary = summary;
     this.#from = cut;
     this.#head = { role: "user", source: "harness", text: this.#render(messages.slice(0, cut)) };
-    const compaction = { before, after: totalOf(measure({ ...request, messages: this.#view(messages) })), ...done };
+    const compaction = { before, after: totalOf(measure({ ...request, messages: this.#view(messages) })), ...done, state: { from: cut, summary, head: this.#head } };
     this.history.push(compaction);
     this.#options.onCompact?.(compaction);
   }

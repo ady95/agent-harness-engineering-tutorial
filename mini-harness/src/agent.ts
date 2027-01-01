@@ -71,16 +71,26 @@ export class Agent {
     return () => this.#listeners.delete(listener);
   }
 
-  /** 새 요청을 시작한다. */
-  prompt(text: string, signal?: AbortSignal): Promise<RunResult> {
-    return this.#run([{ role: "user", text }], signal);
+  /** 새 요청을 시작한다. note는 하네스가 요청에 덧붙이는 참고 자료다. */
+  prompt(text: string, signal?: AbortSignal, note?: string): Promise<RunResult> {
+    return this.#run([{ role: "user", text }, ...(note ? [{ role: "user", text: note, source: "harness" } as const] : [])], signal);
+  }
+
+  /** 대화를 통째로 바꾼다. 예전 지점으로 돌아갈 때 쓴다. */
+  replace(messages: Message[]): void {
+    if (this.#state !== "idle") throw new Error("실행 중에는 대화를 바꿀 수 없습니다.");
+    this.messages.splice(0, this.messages.length, ...messages);
+  }
+
+  /** 답하지 못하고 멈춘 일이 있는가 */
+  get unfinished(): boolean {
+    const last = this.messages.at(-1);
+    return !!last && !(last.role === "assistant" && toolCallsOf(last).length === 0);
   }
 
   /** 멈춘 곳에서 이어 간다. 새 메시지는 넣지 않는다. */
   resume(signal?: AbortSignal): Promise<RunResult> {
-    const last = this.messages.at(-1);
-    const finished = !last || (last.role === "assistant" && toolCallsOf(last).length === 0);
-    if (finished && this.#steering.length === 0) throw new Error("이어서 할 일이 없습니다.");
+    if (!this.unfinished && this.#steering.length === 0) throw new Error("이어서 할 일이 없습니다.");
     return this.#run([], signal);
   }
 

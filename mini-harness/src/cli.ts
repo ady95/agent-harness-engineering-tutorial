@@ -8,6 +8,8 @@
 //   --pass-env 이름,이름 (비밀로 보이는 환경 변수 가운데 명령에 넘길 것)
 //   --context-budget 100000 (한 번에 보낼 입력 토큰. 넘치면 오래된 도구 결과부터 치운다)
 //   --no-compact (치워도 모자랄 때 앞의 대화를 요약하지 않고 멈춘다)
+//   --continue (이 폴더에서 마지막에 하던 세션을 잇는다)   --resume 세션번호   --sessions (세션 목록)   --no-session
+//   --memory (프로젝트 기억을 읽고 쓴다)   --memories (기억 목록)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -21,8 +23,10 @@ import { Compactor } from "./compactor.ts";
 import { ContextBuilder, table, totalOf } from "./context-builder.ts";
 import { buildInstructions } from "./instructions.ts";
 import { costOf, loadModels } from "./models.ts";
+import { ProjectMemory } from "./memory.ts";
 import { ProcessTable } from "./process-table.ts";
 import { ProjectRules, withFileRules } from "./project-rules.ts";
+import { Session, type Turn } from "./session.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
 import { EDIT_MODES, toolsFor, type EditMode } from "./tools.ts";
 
@@ -42,6 +46,12 @@ const { values, positionals } = parseArgs({
     "pass-env": { type: "string", default: "" },
     "context-budget": { type: "string", default: "100000" },
     "no-compact": { type: "boolean", default: false },
+    continue: { type: "boolean", default: false },
+    resume: { type: "string" },
+    sessions: { type: "boolean", default: false },
+    "no-session": { type: "boolean", default: false },
+    memory: { type: "boolean", default: false },
+    memories: { type: "boolean", default: false },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -49,7 +59,18 @@ const { values, positionals } = parseArgs({
   },
 });
 const request = positionals.join(" ");
-if (!request && !values.chat && !values["show-prompt"]) {
+if (values.sessions) {
+  for (const { id, time, title, turns } of Session.list(values.cwd)) console.log(`${id}  ${new Date(time).toLocaleString("ko-KR")}  요청 ${turns}개  ${title.replace(/\s+/g, " ").slice(0, 60)}`);
+  process.exit(0);
+}
+if (values.memories) {
+  const memory = new ProjectMemory({ cwd: values.cwd });
+  for (const item of await memory.list()) console.log(memory.show(item));
+  for (const { id, text, reason } of await memory.list("invalid")) console.log(`- m${id} [무효] ${text} (이유: ${reason})`);
+  process.exit(0);
+}
+const resuming = values.continue || values.resume !== undefined;
+if (!request && !values.chat && !values["show-prompt"] && !resuming) {
   console.error('사용법: bun src/cli.ts [--cwd 작업폴더] [--chat] "요청"');
   process.exit(2);
 }
@@ -98,6 +119,16 @@ process.on("exit", () => processes.dispose());
 for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
 
 const cwd = resolve(values.cwd);
+
+// 한 번 묻고 결과만 받는 --json에서는 이어 가기를 부탁했을 때만 저장한다.
+const session = openSession();
+process.on("exit", () => session?.close());
+function openSession(): Session | undefined {
+  if (!resuming) return values["no-session"] || values.json || values["show-prompt"] ? undefined : Session.create(cwd);
+  const found = Session.list(cwd).find(({ id }) => values.resume === undefined || id === values.resume);
+  if (!found) throw new Error(values.resume ? `이 폴더에 ${values.resume} 세션이 없습니다. --sessions로 확인하세요.` : "이 폴더에서 이어 갈 세션이 없습니다.");
+  return Session.open(found.path);
+}
 const code = values.code.split(",").filter(Boolean);
 if (code.some((name) => !["lsp", "ast"].includes(name))) throw new Error("--code는 lsp, ast 가운데에서 고릅니다.");
 const intel = code.includes("lsp") ? new CodeIntel(cwd) : undefined;
@@ -112,9 +143,14 @@ if (!(budget > 0)) throw new Error("--context-budget은 0보다 큰 수입니다
 const context = new ContextBuilder({ budget, enough: values["no-compact"] ? 1 : 0.8 });
 const compactor = values["no-compact"] ? undefined : new Compactor({
   budget, context,
-  onCompact: ({ before, after, messages }) => { if (!values.json) console.log(`압축  메시지 ${messages}개를 요약했습니다. 약 ${before.toLocaleString()} → ${after.toLocaleString()}토큰`); },
+  onCompact: ({ before, after, messages, state }) => {
+    session?.add({ type: "compaction", state });
+    if (!values.json) console.log(`압축  메시지 ${messages}개를 요약했습니다. 약 ${before.toLocaleString()} → ${after.toLocaleString()}토큰`);
+  },
 });
 tools.push(context.tool);
+const memory = values.memory ? new ProjectMemory({ cwd, session: session?.id }) : undefined;
+if (memory) tools.push(...memory.tools);
 const instructions = buildInstructions({ tools: tools.map(({ name }) => name), cwd, rules: rules?.always });
 if (values["show-prompt"]) {
   console.log(instructions);
@@ -125,6 +161,7 @@ if (!values.json) for (const { path, text } of rules?.always ?? []) console.log(
 const agent = new Agent({
   instructions,
   context: compactor ?? context,
+  messages: session?.messages,
   tools: new ToolRuntime(tools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd }),
   callModel: createCallModel(models),
   limits: {
@@ -134,11 +171,16 @@ const agent = new Agent({
   },
   costOf: (id, usage) => costOf(models.find((model) => model.id === id)!, usage) ?? 0,
 });
+compactor?.restore(session?.compaction);
+// 화면에 보이기 전에 저장한다. 도구를 실행하기 전에 요청이 먼저 남아야, 도중에 꺼져도 무엇을 시켰는지 안다.
+agent.subscribe((event) => { if (event.type === "message") session?.add({ type: "message", message: event.message }); });
+/** 새 요청이면 시작하고, 요청이 없으면 멈춘 곳에서 잇는다. 기억은 세션의 첫 요청에만 붙인다. */
+const begin = async (text: string) => (text ? agent.prompt(text, timeout(), agent.messages.length === 0 ? await memory?.brief(text) : undefined) : agent.resume(timeout()));
 const timeout = () => AbortSignal.timeout(Number(values.timeout) * 1000);
 
 if (values.json) {
-  const result = await agent.prompt(request, timeout());
-  console.log(JSON.stringify({ ...result, context: { spent: context.spent, last: context.last, trims: context.trims, removed: context.removed, compactions: compactor?.history ?? [] } }));
+  const result = await begin(request);
+  console.log(JSON.stringify({ ...result, context: { spent: context.spent, last: context.last, trims: context.trims, removed: context.removed, compactions: compactor?.history.map(({ state: _, ...rest }) => rest) ?? [] } }));
   process.exit(result.stop === "done" ? 0 : 1);
 }
 
@@ -173,20 +215,36 @@ lines?.on("line", (line) => {
 let handleLine = (_text: string) => {};
 
 if (!values.chat) {
-  const result = await agent.prompt(request, timeout());
+  const result = await begin(request);
+  if (result.stop !== "done" && session) console.log(`이어서 하려면 --resume ${session.id}`);
   lines?.close();
   process.exitCode = result.stop === "done" ? 0 : 1;
 } else {
   const prompt = () => lines!.prompt();
-  console.log("실행 중에 입력하면 지시를 더하고, Ctrl+C를 누르면 멈춥니다. /continue는 이어서 하기, /context는 토큰이 쓰인 곳 보기, /compact는 앞의 대화 요약하기, /exit는 끝내기입니다.");
+  console.log("실행 중에 입력하면 지시를 더하고, Ctrl+C를 누르면 멈춥니다. /continue는 이어서 하기, /back은 예전 요청 앞으로 돌아가기, /context는 토큰이 쓰인 곳 보기, /compact는 앞의 대화 요약하기, /exit는 끝내기입니다.");
   const start = async (run: () => Promise<RunResult>) => {
     try { await run(); } catch (error) { console.log(error instanceof Error ? error.message : error); }
     prompt();
   };
-  let running = request ? start(() => agent.prompt(request, timeout())) : Promise.resolve(prompt());
+  if (resuming) console.log(`세션 ${session!.id}을(를) 잇습니다. 메시지 ${agent.messages.length}개${agent.unfinished ? ". 끝내지 못한 일이 있습니다. /continue로 잇습니다" : ""}`);
+  let running = request ? start(() => begin(request)) : Promise.resolve(prompt());
   handleLine = (text) => {
     if (text === "/exit") process.exit(0);
     if (!text) return;
+    const back = /^\/back(?: (\d+))?$/.exec(text);
+    if (back) {
+      const turns = session?.turns ?? [];
+      const turn: Turn | undefined = turns[Number(back[1]) - 1];
+      if (agent.state !== "idle") return console.log("일하는 중에는 돌아갈 수 없습니다. Ctrl+C로 멈추고 다시 하세요.");
+      if (!turn) console.log(turns.length > 0 ? `돌아갈 요청의 번호를 고르세요. 그 요청을 하기 전이 됩니다. 예: /back 2\n${turns.map(({ text }, index) => `${index + 1}. ${oneLine(text, 70)}`).join("\n")}` : "돌아갈 요청이 없습니다.");
+      else {
+        session!.rewind(turn);
+        agent.replace(session!.messages);
+        compactor?.restore(session!.compaction);
+        console.log(`${back[1]}번 요청을 하기 전으로 돌아왔습니다. 메시지 ${agent.messages.length}개. 그 뒤에 바꾼 파일은 그대로입니다.`);
+      }
+      return prompt();
+    }
     if (text === "/compact") {
       compactor?.ask();
       console.log(compactor ? "대기  다음에 모델을 부르기 전에 요약합니다." : "--no-compact로 시작해 요약할 수 없습니다.");
@@ -202,7 +260,7 @@ if (!values.chat) {
     if (agent.state !== "idle") {
       agent.steer(text);
       console.log("대기  다음 판단 전에 전달합니다.");
-    } else running = start(() => (text === "/continue" ? agent.resume(timeout()) : agent.prompt(text, timeout())));
+    } else running = start(() => (text === "/continue" ? agent.resume(timeout()) : begin(text)));
   };
   lines!.on("close", async () => { await running; process.exit(0); });
 }

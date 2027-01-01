@@ -19,6 +19,7 @@ export function buildInstructions({ tools, cwd, rules = [] }: InstructionOptions
     has("run_command") && "고친 뒤에는 관련된 테스트를 실행해 확인합니다. 실행하지 못했으면 그렇다고 알립니다.",
     has("code_info") && "여러 곳에서 쓰는 함수나 타입을 바꾸기 전에는 code_info의 references로 쓰인 곳을 확인합니다.",
     has("rewrite_code") && "같은 모양의 수정을 여러 파일에 되풀이할 때는 rewrite_code로 한꺼번에 바꿉니다.",
+    has("remember") && "일을 마치기 전에, 다음 세션에서 다시 조사하게 될 것(찾기 어려웠던 위치, 확인한 명령, 결정과 이유, 실패한 방법)을 remember로 적습니다. 파일 이름만 보아도 알 수 있는 것이나 이번 일에만 쓰는 값은 적지 않습니다.",
     "일이 끝나면 도구를 부르지 말고 무엇을 했는지 짧게 답합니다.",
   ];
   const priority = [

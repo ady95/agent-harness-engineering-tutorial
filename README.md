@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 16장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 17장까지 들어 있습니다.
 
 ## 준비
 
@@ -208,6 +208,25 @@ bun experiments/e05-compaction-timing/summarize.ts out/e05.jsonl
 ```
 
 대화가 `--context-budget`을 넘으면 도구 결과부터 비우고, 그래도 예산의 80% 아래로 줄지 않으면 앞부분을 요약합니다. 요약하지 않으려면 `--no-compact`를 붙이세요. 결과는 [reports/ch16](reports/ch16)에 있습니다.
+
+## 17장: 세션을 넘어 기억하기
+
+```bash
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --chat            # 대화 중 /back으로 앞의 요청 전으로 돌아가기
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --continue "이어서 해 주세요"   # 마지막 세션 잇기. 고르려면 --sessions와 --resume
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --memory "요청"    # 프로젝트 기억을 읽고 쓰기
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --memories         # 기억 목록
+
+mkdir -p out
+E06="docker run --rm --init -e HOME=/tmp --env-file .env -v $PWD:/repo:ro -v $PWD/out:/out harness-book:19.9.0 bun /repo/experiments/e06-project-memory"
+$E06/interrupted.ts --repeat 1 --out /out/interrupted.jsonl                    # 강제로 끈 세션 잇기
+$E06/failure.ts --repeat 1 --out /out/failure.jsonl                            # 실패한 방법 기억하기
+$E06/run.ts --part sessions --model terra --repeat 1 --out /out/sessions.jsonl # 실험 E06, 여섯 세션. 약 10분
+$E06/run.ts --part planted --model terra --repeat 1 --out /out/planted.jsonl   # 실험 E06, 맞거나 틀린 기억. 약 3분
+bun experiments/e06-project-memory/summarize.ts out/sessions.jsonl             # planted.jsonl, failure.jsonl도 같은 방법으로
+```
+
+세션과 기억은 프로젝트 폴더가 아니라 `~/.mini-harness`에 저장합니다. 대화에는 파일 내용과 명령의 출력이 그대로 들어 있으니 공유할 때 주의하세요. 다른 곳에 두려면 환경 변수 `MINI_HARNESS_HOME`을 쓰고, 남기지 않으려면 `--no-session`을 붙이세요. 지우려면 그 안에서 프로젝트 이름의 폴더를 지우면 됩니다. 결과는 [reports/ch17](reports/ch17)에 있습니다.
 
 ## 폴더 구성
 
