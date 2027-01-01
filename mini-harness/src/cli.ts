@@ -6,6 +6,7 @@
 //   --no-rules (프로젝트의 AGENTS.md와 .agents/rules를 읽지 않는다. 믿을 수 없는 저장소에서 쓴다)
 //   --show-prompt (모델을 부르지 않고 시스템 프롬프트만 보여 준다)
 //   --pass-env 이름,이름 (비밀로 보이는 환경 변수 가운데 명령에 넘길 것)
+//   --context-budget 100000 (한 번에 보낼 입력 토큰. 넘치면 오래된 도구 결과부터 치운다)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -15,6 +16,7 @@ import { astTools } from "./ast-tools.ts";
 import { createCallModel } from "./call-model.ts";
 import { CodeIntel } from "./code-intel.ts";
 import { createCodeTools, withDiagnostics } from "./code-tools.ts";
+import { ContextBuilder, table, totalOf } from "./context-builder.ts";
 import { buildInstructions } from "./instructions.ts";
 import { costOf, loadModels } from "./models.ts";
 import { ProcessTable } from "./process-table.ts";
@@ -36,6 +38,7 @@ const { values, positionals } = parseArgs({
     "no-rules": { type: "boolean", default: false },
     "show-prompt": { type: "boolean", default: false },
     "pass-env": { type: "string", default: "" },
+    "context-budget": { type: "string", default: "100000" },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -101,6 +104,10 @@ if (intel) tools = withDiagnostics([...tools, ...createCodeTools(intel)], intel)
 
 const rules = values["no-rules"] ? undefined : await ProjectRules.load(cwd);
 if (rules) tools = withFileRules(tools, rules);
+const budget = Number(values["context-budget"]);
+if (!(budget > 0)) throw new Error("--context-budget은 0보다 큰 수입니다.");
+const context = new ContextBuilder({ budget });
+tools.push(context.tool);
 const instructions = buildInstructions({ tools: tools.map(({ name }) => name), cwd, rules: rules?.always });
 if (values["show-prompt"]) {
   console.log(instructions);
@@ -110,6 +117,7 @@ if (!values.json) for (const { path, text } of rules?.always ?? []) console.log(
 
 const agent = new Agent({
   instructions,
+  context,
   tools: new ToolRuntime(tools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd }),
   callModel: createCallModel(models),
   limits: {
@@ -123,7 +131,7 @@ const timeout = () => AbortSignal.timeout(Number(values.timeout) * 1000);
 
 if (values.json) {
   const result = await agent.prompt(request, timeout());
-  console.log(JSON.stringify(result));
+  console.log(JSON.stringify({ ...result, context: { spent: context.spent, last: context.last, trims: context.trims, removed: context.removed } }));
   process.exit(result.stop === "done" ? 0 : 1);
 }
 
@@ -163,7 +171,7 @@ if (!values.chat) {
   process.exitCode = result.stop === "done" ? 0 : 1;
 } else {
   const prompt = () => lines!.prompt();
-  console.log("실행 중에 입력하면 지시를 더하고, Ctrl+C를 누르면 멈춥니다. /continue는 이어서 하기, /exit는 끝내기입니다.");
+  console.log("실행 중에 입력하면 지시를 더하고, Ctrl+C를 누르면 멈춥니다. /continue는 이어서 하기, /context는 토큰이 쓰인 곳 보기, /exit는 끝내기입니다.");
   const start = async (run: () => Promise<RunResult>) => {
     try { await run(); } catch (error) { console.log(error instanceof Error ? error.message : error); }
     prompt();
@@ -172,6 +180,12 @@ if (!values.chat) {
   handleLine = (text) => {
     if (text === "/exit") process.exit(0);
     if (!text) return;
+    if (text === "/context") {
+      if (!context.last) console.log("아직 모델을 부르지 않았습니다.");
+      else console.log(`마지막 요청 약 ${totalOf(context.last).toLocaleString()}토큰 (예산 ${budget.toLocaleString()}), 치운 결과 ${context.removed}개\n${table(context.last)}`);
+      if (agent.state === "idle") prompt();
+      return;
+    }
     if (agent.state !== "idle") {
       agent.steer(text);
       console.log("대기  다음 판단 전에 전달합니다.");

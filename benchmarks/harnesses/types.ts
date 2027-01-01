@@ -9,6 +9,7 @@ export type HarnessResult = {
   retries?: number;
   toolCalls?: { name: string; failed: boolean }[];
   answer?: string;
+  context?: unknown;
 };
 
 export type Harness = (task: { issue: string; dir: string; timeoutSec: number }) => Promise<HarnessResult>;

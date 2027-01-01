@@ -15,8 +15,8 @@ export const createMini = (...options: string[]): Harness => async ({ issue, dir
     },
   );
   try {
-    const { stop, error, usage, modelCalls, retries, toolCalls, answer } = JSON.parse(run.stdout);
-    return { usage, modelCalls, retries, toolCalls, answer, error: stop === "done" ? undefined : (error ?? stop) };
+    const { stop, error, usage, modelCalls, retries, toolCalls, answer, context } = JSON.parse(run.stdout);
+    return { usage, modelCalls, retries, toolCalls, answer, context, error: stop === "done" ? undefined : (error ?? stop) };
   } catch {
     const error = run.timedOut ? "시간 초과" : `종료 코드 ${run.exitCode}: ${run.stderr.slice(-300)}`;
     return { usage: { input: 0, cachedInput: 0, output: 0 }, modelCalls: 0, error };

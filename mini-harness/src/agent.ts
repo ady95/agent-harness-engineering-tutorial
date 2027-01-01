@@ -1,3 +1,4 @@
+import { ContextFullError, type ContextBuilder } from "./context-builder.ts";
 import { textOf, toolCallsOf, type AssistantMessage, type CallModel, type Message, type StreamEvent, type ToolCall, type ToolResult, type Usage, type UserMessage } from "./provider.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
 import type { ToolRuntime } from "./tool-runtime.ts";
@@ -38,6 +39,8 @@ export type AgentOptions = {
   limits?: Limits;
   /** 사용량을 달러로 바꾼다. 비용 한도를 쓸 때 필요하다. */
   costOf?: (modelId: string, usage: Usage) => number;
+  /** 모델에게 보낼 대화를 예산에 맞춘다. 없으면 모두 보낸다. */
+  context?: Pick<ContextBuilder, "build">;
   /** 이어서 할 대화 */
   messages?: Message[];
 };
@@ -98,7 +101,7 @@ export class Agent {
       for (const message of newMessages) this.#append(message);
       result.answer = await this.#loop(result, signal);
     } catch (error) {
-      result.stop = signal.aborted ? "aborted" : error instanceof LimitError ? "limit" : "error";
+      result.stop = signal.aborted ? "aborted" : error instanceof LimitError || error instanceof ContextFullError ? "limit" : "error";
       const reason = signal.aborted ? signal.reason : error;
       result.error = reason instanceof Error ? reason.message : String(reason);
     } finally {
@@ -138,9 +141,12 @@ export class Agent {
   }
 
   async #callModel(result: RunResult, signal: AbortSignal): Promise<AssistantMessage> {
-    const { callModel, instructions, tools } = this.#options;
+    const { callModel, instructions, tools: runtime, context } = this.#options;
+    const tools = runtime.schemas();
+    // 원본은 그대로 두고 보낼 모습만 만든다.
+    const messages = context?.build({ instructions, messages: this.messages, tools }) ?? this.messages;
     let done: Extract<StreamEvent, { type: "done" }> | undefined;
-    for await (const event of callModel({ instructions, messages: this.messages, tools: tools.schemas(), signal })) {
+    for await (const event of callModel({ instructions, messages, tools, signal })) {
       if (event.type === "done") done = event;
       else {
         if (event.type === "retry") result.retries++;
