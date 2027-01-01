@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 15장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 16장까지 들어 있습니다.
 
 ## 준비
 
@@ -196,6 +196,18 @@ bun benchmarks/run.ts --harness h0 --repeat 1 --out results.jsonl && bun chapter
 ```
 
 `--context-budget`의 기본값은 어림으로 10만 토큰입니다. 넘으면 오래된 도구 결과부터 비우고, 모델은 `recall_result`로 다시 봅니다. 결과는 [reports/ch15](reports/ch15)에 있습니다.
+
+## 16장: 긴 대화 압축하기
+
+```bash
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --chat      # 대화 중 /compact로 앞의 대화 요약하기
+mkdir -p out
+docker run --rm --init -e HOME=/tmp --env-file .env -v "$PWD":/repo:ro -v "$PWD/out":/out harness-book:19.9.0 \
+  bun /repo/experiments/e05-compaction-timing/run.ts --model terra --repeat 1 --out /out/e05.jsonl   # 실험 E05. 약 11분
+bun experiments/e05-compaction-timing/summarize.ts out/e05.jsonl
+```
+
+대화가 `--context-budget`을 넘으면 도구 결과부터 비우고, 그래도 예산의 80% 아래로 줄지 않으면 앞부분을 요약합니다. 요약하지 않으려면 `--no-compact`를 붙이세요. 결과는 [reports/ch16](reports/ch16)에 있습니다.
 
 ## 폴더 구성
 

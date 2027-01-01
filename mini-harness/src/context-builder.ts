@@ -12,7 +12,7 @@ export const KINDS = ["시스템 프롬프트", "도구 설명", "사용자", "�
 export type Breakdown = Record<(typeof KINDS)[number], number>;
 type Request = Pick<ModelRequest, "instructions" | "messages" | "tools">;
 
-const sizeOf = (message: Message): number =>
+export const sizeOf = (message: Message): number =>
   estimate(message.role !== "assistant" ? message.text : message.content.map((part) => (part.type === "text" ? part.text : part.name + part.arguments)).join("\n"));
 
 /** 이번 요청의 토큰이 어디에 쓰이는지 나누어 센다. */
@@ -26,7 +26,7 @@ export class ContextFullError extends Error {}
 
 const MIN_SIZE = 100;
 /** 파일을 다룰 때 붙인 지침은 결과를 치워도 남긴다. 다시 붙지 않기 때문이다. */
-const RULES = /\n\n\[[^\]\n]*프로젝트 지침입니다\.[^\]\n]*\]\n<rules path=[\s\S]*$/;
+export const RULES = /\n\n\[[^\]\n]*프로젝트 지침입니다\.[^\]\n]*\]\n<rules path=[\s\S]*$/;
 const EDITS = new Set(["edit_file", "write_file"]);
 
 export type ContextOptions = {
@@ -38,6 +38,8 @@ export type ContextOptions = {
   protect?: number;
   /** 치웠다는 것을 대화 끝에도 알린다. 치운 자리의 안내만으로는 모델이 지나치고 값을 지어내기도 한다. */
   announce?: boolean;
+  /** 비운 뒤에도 예산의 이 비율을 넘으면 모자란 것으로 본다. 겨우 맞추면 금방 다시 넘친다. */
+  enough?: number;
 };
 
 /** 대화 원본은 그대로 두고, 모델에게 보낼 모습만 예산에 맞춘다. */
@@ -46,21 +48,23 @@ export class ContextBuilder {
   readonly #target: number;
   readonly #protect: number;
   readonly #announce: boolean;
+  readonly #enough: number;
   /** 치운 결과의 자리에 넣을 글. 한 번 치운 것은 계속 같은 글로 보내 앞부분이 바뀌지 않게 한다. */
   readonly #removed = new Map<string, string>();
-  /** 대화의 몇 번째 메시지 뒤에 어떤 알림을 넣었는지. 다음 요청에도 같은 자리에 넣는다. */
-  readonly #alerts = new Map<number, string>();
+  /** 어떤 메시지 뒤에 어떤 알림을 넣었는지. 다음 요청에도 같은 자리에 넣는다. */
+  readonly #alerts = new Map<Message, string>();
   readonly #stored: { call: ToolCall; text: string }[] = [];
   /** 지금까지 보낸 요청을 모두 더한 항목별 토큰 */
   readonly spent: Breakdown = { "시스템 프롬프트": 0, "도구 설명": 0, "사용자": 0, "모델의 답과 요청": 0, "도구 결과": 0 };
   last?: Breakdown;
   trims = 0;
 
-  constructor({ budget, target = 0.6, protect = 0.25, announce = true }: ContextOptions) {
+  constructor({ budget, target = 0.6, protect = 0.25, announce = true, enough = 1 }: ContextOptions) {
     this.budget = budget;
     this.#target = budget * target;
     this.#protect = budget * protect;
     this.#announce = announce;
+    this.#enough = budget * enough;
   }
 
   get removed(): number {
@@ -76,12 +80,12 @@ export class ContextBuilder {
       // 최근 결과를 남기고도 넘치면, 모델이 아직 보지 못한 마지막 결과만 남긴다.
       for (const protect of [this.#protect, 0]) {
         this.#trim(request.messages, totalOf(breakdown) - this.#target, protect);
-        if (this.#announce && this.#stored.length > before) this.#alerts.set(request.messages.length - 1, this.#alert(before));
+        if (this.#announce && this.#stored.length > before) this.#alerts.set(request.messages.at(-1)!, this.#alert(before));
         messages = this.#view(request.messages);
         breakdown = measure({ ...request, messages });
-        if (totalOf(breakdown) <= this.budget) break;
+        if (totalOf(breakdown) <= this.#enough) break;
       }
-      if (totalOf(breakdown) > this.budget) throw new ContextFullError(`컨텍스트가 예산을 넘었습니다. 도구 결과를 치워도 약 ${totalOf(breakdown).toLocaleString()}토큰이고 예산은 ${this.budget.toLocaleString()}토큰입니다.`);
+      if (totalOf(breakdown) > this.#enough) throw new ContextFullError(`컨텍스트가 예산을 넘었습니다. 도구 결과를 치워도 약 ${totalOf(breakdown).toLocaleString()}토큰이고 예산은 ${this.budget.toLocaleString()}토큰입니다.`);
     }
     for (const kind of KINDS) this.spent[kind] += breakdown[kind];
     this.last = breakdown;
@@ -89,9 +93,9 @@ export class ContextBuilder {
   }
 
   #view(messages: Message[]): Message[] {
-    return messages.flatMap((message, index): Message[] => {
+    return messages.flatMap((message): Message[] => {
       const shown = message.role === "tool" && this.#removed.has(message.callId) ? { ...message, text: this.#removed.get(message.callId)! } : message;
-      const alert = this.#alerts.get(index);
+      const alert = this.#alerts.get(message);
       return alert ? [shown, { role: "user", source: "harness", text: alert }] : [shown];
     });
   }

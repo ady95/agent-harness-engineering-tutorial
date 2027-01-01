@@ -1,5 +1,6 @@
-import { ContextFullError, type ContextBuilder } from "./context-builder.ts";
-import { textOf, toolCallsOf, type AssistantMessage, type CallModel, type Message, type StreamEvent, type ToolCall, type ToolResult, type Usage, type UserMessage } from "./provider.ts";
+import type { Call } from "./compactor.ts";
+import { ContextFullError } from "./context-builder.ts";
+import { textOf, toolCallsOf, type AssistantMessage, type CallModel, type Message, type ModelRequest, type StreamEvent, type ToolCall, type ToolResult, type Usage, type UserMessage } from "./provider.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
 import type { ToolRuntime } from "./tool-runtime.ts";
 
@@ -40,7 +41,7 @@ export type AgentOptions = {
   /** 사용량을 달러로 바꾼다. 비용 한도를 쓸 때 필요하다. */
   costOf?: (modelId: string, usage: Usage) => number;
   /** 모델에게 보낼 대화를 예산에 맞춘다. 없으면 모두 보낸다. */
-  context?: Pick<ContextBuilder, "build">;
+  context?: { build(request: ModelRequest, call: Call): Message[] | Promise<Message[]> };
   /** 이어서 할 대화 */
   messages?: Message[];
 };
@@ -141,19 +142,25 @@ export class Agent {
   }
 
   async #callModel(result: RunResult, signal: AbortSignal): Promise<AssistantMessage> {
-    const { callModel, instructions, tools: runtime, context } = this.#options;
+    const { instructions, tools: runtime, context } = this.#options;
     const tools = runtime.schemas();
     // 원본은 그대로 두고 보낼 모습만 만든다.
-    const messages = context?.build({ instructions, messages: this.messages, tools }) ?? this.messages;
+    const messages = await context?.build({ instructions, messages: this.messages, tools, signal }, (request) => this.#request({ ...request, signal }, result, false)) ?? this.messages;
+    signal.throwIfAborted();
+    return this.#request({ instructions, messages, tools, signal }, result, true);
+  }
+
+  /** 모델을 한 번 부르고 사용량을 센다. 요약처럼 대화에 넣지 않을 답은 화면에 보이지 않는다. */
+  async #request(request: ModelRequest, result: RunResult, visible: boolean): Promise<AssistantMessage> {
     let done: Extract<StreamEvent, { type: "done" }> | undefined;
-    for await (const event of callModel({ instructions, messages, tools, signal })) {
+    for await (const event of this.#options.callModel(request)) {
       if (event.type === "done") done = event;
       else {
         if (event.type === "retry") result.retries++;
-        this.#emit(event);
+        if (visible || event.type === "retry") this.#emit(event);
       }
     }
-    signal.throwIfAborted();
+    request.signal?.throwIfAborted();
     if (!done) throw new Error("모델의 응답이 완성되지 않았습니다.");
     result.modelCalls++;
     addUsage(result.usage, done.usage);
