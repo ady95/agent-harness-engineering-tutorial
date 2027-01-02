@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 17장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 18장까지 들어 있습니다.
 
 ## 준비
 
@@ -228,6 +228,21 @@ bun experiments/e06-project-memory/summarize.ts out/sessions.jsonl             #
 
 세션과 기억은 프로젝트 폴더가 아니라 `~/.mini-harness`에 저장합니다. 대화에는 파일 내용과 명령의 출력이 그대로 들어 있으니 공유할 때 주의하세요. 다른 곳에 두려면 환경 변수 `MINI_HARNESS_HOME`을 쓰고, 남기지 않으려면 `--no-session`을 붙이세요. 지우려면 그 안에서 프로젝트 이름의 폴더를 지우면 됩니다. 결과는 [reports/ch17](reports/ch17)에 있습니다.
 
+## 18장: 에이전트가 일하기 좋은 저장소
+
+```bash
+cp -r templates/agent-friendly-repo <새 폴더>      # 작은 주문 API와 문서, 규칙 검사, CI 설정
+cd <새 폴더> && git init && bun test && bun run check
+
+mkdir -p out                                       # 아래는 예제 저장소의 맨 위에서
+E07="docker run --rm --init -e HOME=/tmp --env-file .env -v $PWD:/repo:ro -v $PWD/out:/out harness-book:19.9.0 bun /repo/experiments/e07-repository"
+$E07/check-grader.ts                                           # 채점기 확인. 모델을 부르지 않는다
+$E07/run.ts --model terra --repeat 1 --out /out/e07.jsonl      # 실험 E07. 18번 실행, 약 10분
+bun experiments/e07-repository/summarize.ts out/e07.jsonl
+```
+
+템플릿을 자기 프로젝트에 옮길 때는 `AGENTS.md`의 모양, `docs`를 나눈 방법, `tools/check.ts`의 틀을 가져가고 내용은 자기 규칙으로 바꾸세요. 결과는 [reports/ch18](reports/ch18)에 있습니다.
+
 ## 폴더 구성
 
 | 폴더 | 내용 |
@@ -236,6 +251,7 @@ bun experiments/e06-project-memory/summarize.ts out/sessions.jsonl             #
 | [benchmarks](benchmarks) | 평가 과제, 비교용 하네스, 실행기와 채점기 |
 | [chapters](chapters) | 장별 실습 코드 |
 | [experiments](experiments) | 한 가지만 바꾸어 비교하는 실험 |
+| [templates](templates) | 가져다 쓸 수 있는 저장소 틀 |
 | [reports](reports) | 실험 결과와 분석 |
 
 집필이 진행되면서 `datasets`, `scripts` 폴더가 추가됩니다.
