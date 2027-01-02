@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 18장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 19장까지 들어 있습니다.
 
 ## 준비
 
@@ -242,6 +242,30 @@ bun experiments/e07-repository/summarize.ts out/e07.jsonl
 ```
 
 템플릿을 자기 프로젝트에 옮길 때는 `AGENTS.md`의 모양, `docs`를 나눈 방법, `tools/check.ts`의 틀을 가져가고 내용은 자기 규칙으로 바꾸세요. 결과는 [reports/ch18](reports/ch18)에 있습니다.
+
+## 19장: 끝났는지 시스템이 확인하기
+
+```bash
+bun mini-harness/src/cli.ts --cwd <프로젝트 폴더> --verify "bun test" "요청"      # 마쳤다고 하면 검사하고, 실패하면 돌려주어 고치게 한다
+#   --verify는 여러 번 쓸 수 있다   --max-fixes 3   --protect-tests: 테스트와 설정을 시작할 때의 것으로 되돌리고 판정
+
+# 버그 여덟 개를 심은 프로젝트로 해 보기
+bun experiments/e08-test-feedback/make-project.ts "수식 고치기" <새 폴더>
+bun mini-harness/src/cli.ts --cwd <새 폴더> --verify "bun test" --protect-tests "src/formula.ts의 계산이 docs/rules.md의 규칙과 다르게 나오는 곳이 여러 군데 있습니다. 모두 찾아 규칙대로 고쳐 주세요."
+
+# 브라우저 확인 예제. 단위 테스트는 통과하지만 버튼을 누를 수 없다
+cd experiments/ch19-browser-check && bun install && bunx playwright-core install chromium-headless-shell
+bun run test && bun run check:browser              # 실패한다. 뒤에 --fixed를 붙이면 통과한다
+
+cd ../.. && mkdir -p out                           # 아래는 예제 저장소의 맨 위에서
+E08="docker run --rm --init -e HOME=/tmp --env-file .env -v $PWD:/repo:ro -v $PWD/out:/out harness-book:19.9.0 bun /repo/experiments/e08-test-feedback"
+$E08/check-cases.ts                                                   # 채점기 확인. 모델을 부르지 않는다
+$E08/run.ts --model terra --repeat 1 --out /out/e08.jsonl             # 실험 E08
+$E08/wrong-test.ts --model terra --repeat 1 --out /out/wrong.jsonl    # 테스트가 틀렸을 때
+bun experiments/e08-test-feedback/summarize.ts out/e08.jsonl out/wrong.jsonl
+```
+
+`--verify`의 명령은 허락을 묻지 않고 실행합니다. 믿을 수 있는 프로젝트에서만 쓰세요. 결과는 [reports/ch19](reports/ch19)에 있습니다.
 
 ## 폴더 구성
 

@@ -3,8 +3,9 @@ import { ContextFullError } from "./context-builder.ts";
 import { textOf, toolCallsOf, type AssistantMessage, type CallModel, type Message, type ModelRequest, type StreamEvent, type ToolCall, type ToolResult, type Usage, type UserMessage } from "./provider.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
 import type { ToolRuntime } from "./tool-runtime.ts";
+import type { Verdict } from "./verifier.ts";
 
-export type AgentState = "idle" | "calling" | "executing";
+export type AgentState = "idle" | "calling" | "executing" | "verifying";
 
 export type AgentEvent =
   | { type: "state"; state: AgentState }
@@ -12,6 +13,7 @@ export type AgentEvent =
   /** 대화에 메시지가 추가되었다. 사용자, 모델, 도구 결과 모두 해당한다. */
   | { type: "message"; message: Message }
   | { type: "tool"; name: string; arguments: string; output: string; failed: boolean }
+  | { type: "verify"; verdict: Verdict }
   | { type: "end"; result: RunResult };
 
 export type Limits = {
@@ -22,8 +24,8 @@ export type Limits = {
 };
 
 export type RunResult = {
-  /** done: 모델이 마쳤다고 답함, limit: 한도에 도달, aborted: 사용자나 제한 시간이 멈춤, error: 호출 실패 */
-  stop: "done" | "limit" | "aborted" | "error";
+  /** done: 모델이 마쳤다고 답함(verdict가 있으면 검사도 통과함), unverified: 마쳤다고 했지만 검사를 통과하지 못함, limit: 한도에 도달, aborted: 사용자나 제한 시간이 멈춤, error: 호출 실패 */
+  stop: "done" | "unverified" | "limit" | "aborted" | "error";
   answer: string;
   error?: string;
   modelCalls: number;
@@ -31,6 +33,8 @@ export type RunResult = {
   toolCalls: { name: string; failed: boolean }[];
   usage: Usage;
   usageByModel: Record<string, Usage>;
+  /** 마지막 검사의 판정. 검사를 두지 않았으면 없다. */
+  verdict?: Verdict;
 };
 
 export type AgentOptions = {
@@ -42,6 +46,8 @@ export type AgentOptions = {
   costOf?: (modelId: string, usage: Usage) => number;
   /** 모델에게 보낼 대화를 예산에 맞춘다. 없으면 모두 보낸다. */
   context?: { build(request: ModelRequest, call: Call): Message[] | Promise<Message[]> };
+  /** 모델이 마쳤다고 하면 정말 끝났는지 확인한다. 없으면 모델의 말을 그대로 믿는다. */
+  verifier?: { begin(signal: AbortSignal): Promise<void>; verify(signal: AbortSignal): Promise<Verdict> };
   /** 이어서 할 대화 */
   messages?: Message[];
 };
@@ -50,6 +56,7 @@ const REPEAT_WARNING = 3;
 const REPEAT_LIMIT = 5;
 
 class LimitError extends Error {}
+class UnverifiedError extends Error {}
 
 export class Agent {
   readonly messages: Message[];
@@ -57,6 +64,7 @@ export class Agent {
   #state: AgentState = "idle";
   #controller?: AbortController;
   #steering: string[] = [];
+  #verifying = false;
   #listeners = new Set<(event: AgentEvent) => void>();
 
   constructor(options: AgentOptions) {
@@ -110,9 +118,15 @@ export class Agent {
     try {
       this.#answerMissingResults();
       for (const message of newMessages) this.#append(message);
+      // 이어 하는 일이면 처음 시작할 때의 모습과 계속 견준다.
+      if (this.#options.verifier && (newMessages.length > 0 || !this.#verifying)) {
+        this.#setState("verifying");
+        await this.#options.verifier.begin(signal);
+        this.#verifying = true;
+      }
       result.answer = await this.#loop(result, signal);
     } catch (error) {
-      result.stop = signal.aborted ? "aborted" : error instanceof LimitError || error instanceof ContextFullError ? "limit" : "error";
+      result.stop = signal.aborted ? "aborted" : error instanceof UnverifiedError ? "unverified" : error instanceof LimitError || error instanceof ContextFullError ? "limit" : "error";
       const reason = signal.aborted ? signal.reason : error;
       result.error = reason instanceof Error ? reason.message : String(reason);
     } finally {
@@ -136,7 +150,10 @@ export class Agent {
       if (calls.length === 0) {
         // 답하는 동안 새 지시가 들어왔다면 끝내지 않고 이어 간다.
         if (this.#steering.length > 0) continue;
-        return textOf(message);
+        result.answer = textOf(message);
+        // 검사하는 동안 들어온 지시도 놓치지 않는다.
+        if (await this.#accept(result, signal) && this.#steering.length === 0) return result.answer;
+        continue;
       }
 
       this.#setState("executing");
@@ -149,6 +166,20 @@ export class Agent {
         this.#append({ role: "user", source: "harness", text: `[하네스 알림] 같은 도구 요청을 ${repeats}번 되풀이했습니다. 결과가 달라지지 않는다면 다른 방법을 쓰거나, 무엇이 막혔는지 설명하고 끝내세요.` });
       warned = repeats >= REPEAT_WARNING;
     }
+  }
+
+  /** 모델의 답을 완료로 받아들일지 정한다. 아니라면 까닭을 대화에 넣고 계속하게 한다. */
+  async #accept(result: RunResult, signal: AbortSignal): Promise<boolean> {
+    const { verifier } = this.#options;
+    if (!verifier) return true;
+    this.#setState("verifying");
+    const verdict = await verifier.verify(signal);
+    result.verdict = verdict;
+    this.#emit({ type: "verify", verdict });
+    if (verdict.status === "stuck") throw new UnverifiedError(verdict.reason);
+    if (verdict.status !== "fail") return true;
+    this.#append({ role: "user", source: "harness", text: verdict.feedback });
+    return false;
   }
 
   async #callModel(result: RunResult, signal: AbortSignal): Promise<AssistantMessage> {

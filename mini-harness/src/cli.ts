@@ -10,6 +10,7 @@
 //   --no-compact (치워도 모자랄 때 앞의 대화를 요약하지 않고 멈춘다)
 //   --continue (이 폴더에서 마지막에 하던 세션을 잇는다)   --resume 세션번호   --sessions (세션 목록)   --no-session
 //   --memory (프로젝트 기억을 읽고 쓴다)   --memories (기억 목록)
+//   --verify "bun test" (마쳤다고 하면 실행할 검사. 여러 번 쓸 수 있다)   --max-fixes 3   --protect-tests (검사 파일을 원래대로 되돌리고 판정한다)
 //   --max-steps 40   --max-tokens 200000   --max-cost 0.5   --timeout 300
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -29,6 +30,7 @@ import { ProjectRules, withFileRules } from "./project-rules.ts";
 import { Session, type Turn } from "./session.ts";
 import { ToolRuntime, withApproval, type ApprovalMode, type Approve } from "./tool-runtime.ts";
 import { EDIT_MODES, toolsFor, type EditMode } from "./tools.ts";
+import { Verifier, type Verdict } from "./verifier.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -52,6 +54,9 @@ const { values, positionals } = parseArgs({
     "no-session": { type: "boolean", default: false },
     memory: { type: "boolean", default: false },
     memories: { type: "boolean", default: false },
+    verify: { type: "string", multiple: true, default: [] },
+    "max-fixes": { type: "string", default: "3" },
+    "protect-tests": { type: "boolean", default: false },
     "max-steps": { type: "string", default: "40" },
     "max-tokens": { type: "string" },
     "max-cost": { type: "string" },
@@ -158,8 +163,13 @@ if (values["show-prompt"]) {
 }
 if (!values.json) for (const { path, text } of rules?.always ?? []) console.log(`지침  ${visible(path)} (${text.length.toLocaleString()}자)`);
 
+// 검사는 사용자가 직접 적은 명령이므로 허락을 묻지 않는다.
+const verifier = values.verify.length > 0
+  ? new Verifier({ cwd, processes, checks: values.verify.map((command) => ({ name: command, command })), maxFixes: Number(values["max-fixes"]), protect: values["protect-tests"] })
+  : undefined;
 const agent = new Agent({
   instructions,
+  verifier,
   context: compactor ?? context,
   messages: session?.messages,
   tools: new ToolRuntime(tools.map((tool) => withApproval(tool, values.approval as ApprovalMode, approve)), { cwd }),
@@ -191,8 +201,16 @@ agent.subscribe((event) => {
   if (event.type === "retry") console.log(`\n다시 시도  ${event.model}, ${event.waitMs / 1000}초 뒤 (${oneLine(event.reason, 60)})`);
   if (event.type === "tool")
     console.log(`${event.failed ? "실패" : "도구"}  ${event.name} ${oneLine(event.arguments, 60)}  →  ${oneLine(event.output, 50)}`);
+  if (event.type === "state" && event.state === "verifying") console.log("검사  실행 중…");
+  if (event.type === "verify") printVerdict(event.verdict);
   if (event.type === "end") printResult(event.result);
 });
+
+function printVerdict({ status, results, tampered }: Verdict) {
+  if (status === "unchanged") return console.log("검사  바뀐 파일이 없고 시작할 때 통과했으므로 다시 실행하지 않았습니다.");
+  for (const { name, passed, failures, reason, seconds } of results) console.log(`검사  ${passed ? "통과" : "실패"}  ${name} (${passed ? "" : `${failures.length > 0 ? `실패 ${failures.length}개` : reason}, `}${seconds.toFixed(1)}초)`);
+  if (tampered.length > 0) console.log(`주의  일하는 동안 검사의 기준이 바뀌었습니다${values["protect-tests"] ? ". 원래대로 되돌리고 검사했습니다" : ". 직접 확인하세요"}: ${tampered.join(", ")}`);
+}
 
 function printResult(result: RunResult) {
   if (result.stop !== "done") console.log(`\n끝내지 못했습니다: ${result.error}`);
