@@ -9,7 +9,7 @@ import { describe, read, type ProcessTable } from "./process-table.ts";
 export type Check = { name: string; command: string };
 export type CheckResult = Check & { passed: boolean; seconds: number; reason: string; output: string; failures: Failure[] };
 /** pass: 통과, fail: 고쳐야 함, stuck: 더 시켜도 나아지지 않음, unchanged: 시작할 때 통과했고 바뀐 파일이 없음 */
-export type Verdict = { status: "pass" | "fail" | "stuck" | "unchanged"; feedback: string; reason?: string; results: CheckResult[]; /** 일하는 동안 바뀐 검사 파일 */ tampered: string[] };
+export type Verdict = { status: "pass" | "fail" | "stuck" | "unchanged"; feedback: string; reason?: string; results: CheckResult[]; /** 일하는 동안 바뀐 검사 파일 */ tampered: string[]; /** 실패를 돌려주었는데 아무것도 고치지 않았다. 답에 까닭이 있다. */ untouched?: boolean };
 export type Report = (results: CheckResult[], known: Set<string>) => string;
 export type VerifierOptions = {
   cwd: string;
@@ -64,10 +64,11 @@ export class Verifier {
     if (results.every(({ passed }) => passed)) return { status: "pass", feedback: "", results, tampered };
 
     const count = results.reduce((sum, { failures, passed }) => sum + (passed ? 0 : Math.max(1, failures.length)), 0);
-    const stop = this.#fixes > 0 && now === this.#last ? "아무 파일도 고치지 않고 다시 마쳤다고 답했습니다." : this.#fixes >= maxFixes ? `${maxFixes}번 다시 고쳤지만 통과하지 못했습니다.` : undefined;
+    const untouched = this.#fixes > 0 && now === this.#last;
+    const stop = untouched ? "아무 파일도 고치지 않고 다시 마쳤다고 답했습니다." : this.#fixes >= maxFixes ? `${maxFixes}번 다시 고쳤지만 통과하지 못했습니다.` : undefined;
     const all = results.flatMap(({ failures, passed }) => (passed ? [] : failures));
     const old = all.length > 0 && all.every(({ key }) => this.#known.has(key)) ? " 남은 실패는 모두 시작하기 전부터 있던 것입니다." : "";
-    if (stop) return { status: "stuck", feedback: "", reason: `${stop} 통과하지 못한 것 ${count}개.${old}`, results, tampered };
+    if (stop) return { status: "stuck", feedback: "", reason: `${stop} 통과하지 못한 것 ${count}개.${old}`, results, tampered, untouched };
     this.#fixes++;
     this.#last = await this.#fingerprint(signal);
     const restored = protect && tampered.length > 0 ? `\n\n검사 파일을 바꾼 것은 원래대로 돌려놓았습니다: ${tampered.join(", ")}\n검사가 틀렸다고 생각하면 고치지 말고, 어디가 왜 틀렸는지 답에 적으세요.` : "";

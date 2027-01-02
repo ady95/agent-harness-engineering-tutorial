@@ -1,0 +1,1 @@
+{ "extends": "../../mini-harness/tsconfig.json", "compilerOptions": { "typeRoots": ["../../mini-harness/node_modules/@types"] }, "include": ["*.ts", "solution/src"] }

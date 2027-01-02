@@ -4,7 +4,7 @@
 
 <img src="cover/book-cover.png" alt="에이전트 하네스 엔지니어링 따라하기 표지" width="240">
 
-> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 19장까지 들어 있습니다.
+> 책을 집필하면서 장 단위로 코드를 추가합니다. 지금은 20장까지 들어 있습니다.
 
 ## 준비
 
@@ -266,6 +266,29 @@ bun experiments/e08-test-feedback/summarize.ts out/e08.jsonl out/wrong.jsonl
 ```
 
 `--verify`의 명령은 허락을 묻지 않고 실행합니다. 믿을 수 있는 프로젝트에서만 쓰세요. 결과는 [reports/ch19](reports/ch19)에 있습니다.
+
+## 20장: 여러 세션에 걸쳐 일하기
+
+```bash
+# 빈 프로젝트와 계획을 새 폴더에 복사한다
+cp -r experiments/ch20-long-run/template ~/reading-log && cd ~/reading-log
+mv gitignore .gitignore && git init && git add -A && git commit -m "시작"
+cd -
+
+# 계획의 할 일을 하나씩, 저마다 새 세션으로 끝낸다. 꺼졌거나 멈췄으면 같은 명령을 다시 실행한다
+bun mini-harness/src/long.ts --cwd ~/reading-log --models mini-harness/models.json --model terra --max-cost 3
+#   --status: 상태와 쓴 돈만 보기   --answer 할일id "대답": 막힌 일에 답하기   --attempts 3   --max-sessions 20
+#   기본값에서는 모델이 명령을 실행하지 못한다. --approval all은 컨테이너 안에서만 쓴다
+
+mkdir -p out
+L20="docker run --rm --init -e HOME=/tmp --env-file .env -v $PWD:/repo:ro -v $PWD/out:/out harness-book:19.9.0 bun /repo/experiments/ch20-long-run"
+$L20/run.ts --model terra --repeat 1 --out /out/long.jsonl            # 한 세션과 나누기, 도중에 강제로 끄기
+$L20/run.ts --model terra --repeat 1 --small --out /out/small.jsonl   # 컨텍스트가 작을 때
+$L20/ask.ts --model terra --repeat 1 --out /out/ask.jsonl             # 언제 사람에게 묻는가
+bun experiments/ch20-long-run/summarize.ts out/long.jsonl out/small.jsonl out/ask.jsonl
+```
+
+할 일을 끝낼 때마다 그 저장소에 커밋합니다. 전용 폴더나 전용 가지에서 쓰세요. 결과는 [reports/ch20](reports/ch20)에 있습니다.
 
 ## 폴더 구성
 

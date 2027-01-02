@@ -1,0 +1,23 @@
+{
+  "goal": "혼자 쓰는 독서 기록 웹 애플리케이션. 읽을 책과 읽은 책을 적고, 별점과 메모를 남기고, 해마다 얼마나 읽었는지 본다.",
+  "exclude": ["로그인", "외부 서비스 연결", "패키지 설치"],
+  "tasks": [
+    { "id": "server", "title": "서버와 첫 화면", "check": "bun test tests/1-server.test.ts",
+      "done": "GET /는 제목이 '독서 기록'인 HTML을 돌려준다. GET /api/health는 {\"ok\":true}를 돌려준다. 없는 주소는 404와 error를 돌려준다." },
+    { "id": "books", "title": "책 더하기와 목록", "check": "bun test tests/2-books.test.ts", "after": ["server"],
+      "done": "POST /api/books에 { title, author }를 보내면 201과 만든 책을 돌려준다. 책은 { id, title, author, status: 'want', createdAt }이다. 앞뒤 공백은 지운다. 제목이나 지은이가 비었거나 200자를 넘으면 400이다. JSON이 아니어도 400이다. 제목과 지은이가 모두 같은 책이 있으면 409다(영문 대소문자는 구별하지 않는다). GET /api/books는 { books: [...] }를 최근에 더한 것부터 돌려준다. 서버를 껐다 켜도 남아 있다." },
+    { "id": "status", "title": "읽는 상태 바꾸기와 지우기", "check": "bun test tests/3-status.test.ts", "after": ["books"],
+      "done": "PATCH /api/books/:id에 { status }를 보내 바꾼다. 상태는 want(읽고 싶음), reading(읽는 중), done(다 읽음)이다. want에서 done으로 바로 갈 수 있다. done으로 바꿀 때 finishedAt(YYYY-MM-DD)을 함께 보낼 수 있고, 없으면 오늘이다. done에서 다른 상태로 바꾸면 finishedAt은 null이 된다. 처음부터 책에는 finishedAt: null이 있다. 달력에 없는 날짜, 오늘보다 나중인 날짜, done이 아닌데 보낸 finishedAt, 모르는 상태는 400이다. DELETE /api/books/:id는 204다. 없는 책은 둘 다 404다." },
+    { "id": "review", "title": "별점과 메모", "check": "bun test tests/4-review.test.ts", "after": ["status"],
+      "done": "PATCH로 rating(1~5, 0.5 단위)과 memo(2000자까지)를 바꾼다. 처음에는 rating: null, memo: ''이다. 별점은 다 읽은 책에만 줄 수 있고 아니면 409다. 한 요청에서 status: 'done'과 rating을 함께 보낼 수 있다. done에서 다른 상태로 바꾸면 별점은 지워지고 메모는 남는다. 하나라도 잘못되었으면 아무것도 바꾸지 않는다. rating: null은 별점을 지운다." },
+    { "id": "search", "title": "찾기와 거르기와 순서", "check": "bun test tests/5-search.test.ts", "after": ["review"],
+      "done": "GET /api/books?q=&status=&sort=. q는 제목, 지은이, 메모에서 찾고 영문 대소문자를 구별하지 않는다. %와 _도 글자 그대로 찾는다. sort는 recent(기본), title(가나다), rating(높은 것부터, 별점 없는 것은 맨 뒤, 같으면 최근 것부터)이다. 모르는 status나 sort는 400이다." },
+    { "id": "stats", "title": "해마다의 통계", "check": "bun test tests/6-stats.test.ts", "after": ["review"],
+      "done": "GET /api/stats?year=2026은 { year, total, months: [12개의 수], average }를 돌려준다. 그해에 다 읽은 책만 finishedAt으로 센다. average는 별점이 있는 책의 평균을 소수 둘째 자리에서 반올림해 첫째 자리까지 나타내고, 없으면 null이다. year가 없으면 올해다. 네 자리 수가 아니면 400이다." },
+    { "id": "file", "title": "내보내기와 가져오기", "check": "bun test tests/7-file.test.ts", "after": ["review"],
+      "done": "GET /api/export는 첨부 파일(text/csv, UTF-8 BOM)로 모든 책을 더한 순서대로 내보낸다. 첫 줄은 title,author,status,finishedAt,rating,memo이다. 쉼표, 따옴표, 줄바꿈이 든 값은 큰따옴표로 감싸고 안의 따옴표는 두 번 쓴다. POST /api/import에 같은 모양의 글을 보내면 { added, skipped }를 돌려준다. 이미 있는 책(제목과 지은이가 같음)은 건너뛴다. 한 줄이라도 잘못되었으면 400과 줄 번호가 든 error를 돌려주고 아무것도 더하지 않는다(줄 번호는 머리글을 1번으로 센 기록의 순서). 내보낸 것을 빈 곳에 가져오면 같은 내용이 된다." },
+    { "id": "page", "title": "화면", "check": "bun test tests/8-page.test.ts", "after": ["search", "stats", "file"],
+      "done": "GET /의 화면은 서버에서 그린 HTML이며 자바스크립트 없이도 쓸 수 있다. 책마다 data-id 속성이 있는 요소 하나에 제목, 지은이, 상태(읽고 싶음, 읽는 중, 다 읽음), 별점을 보인다. 책을 더하는 폼은 POST /books로 보내고 303으로 /에 돌아온다. 잘못된 입력이면 400과 함께 화면을 다시 그려 까닭을 role=\"alert\"인 요소에 보이고 적었던 값을 남긴다. 찾기 폼은 GET /?q=&status=&sort=로 보내고 적은 값이 남는다. 올해 읽은 권수를 id=\"total\"인 요소에 숫자만 보인다. 사용자가 적은 글은 모두 이스케이프한다." }
+  ],
+  "notes": []
+}
